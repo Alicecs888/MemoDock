@@ -19,10 +19,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-macos-arm64.zip"><img src="docs/readme/macos.svg" width="156" height="46" alt="下载Mac版ZIP（Apple芯片），7.05 MiB"></a>
-  <a href="https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-macos-x64.zip"><img src="docs/readme/macos-x64.svg" width="156" height="46" alt="下载Mac版ZIP（Intel），7.79 MiB"></a>
-  <a href="https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-windows-x64-setup.exe"><img src="docs/readme/windows.svg" width="156" height="46" alt="下载Windows安装包，8.13 MiB"></a>
-  <a href="https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-browser-extension.zip"><img src="docs/readme/extension.svg" width="156" height="46" alt="下载Chrome和Edge扩展，0.34 MiB"></a>
+  <a href="https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-macos-arm64.zip"><img src="docs/readme/macos.svg" width="156" height="46" alt="下载Mac版ZIP（Apple芯片），7.08 MiB"></a>
+  <a href="https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-macos-x64.zip"><img src="docs/readme/macos-x64.svg" width="156" height="46" alt="下载Mac版ZIP（Intel），7.83 MiB"></a>
+  <a href="https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-windows-x64-setup.exe"><img src="docs/readme/windows.svg" width="156" height="46" alt="下载Windows安装包，8.16 MiB"></a>
+  <a href="https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-browser-extension.zip"><img src="docs/readme/extension.svg" width="156" height="46" alt="下载Chrome和Edge扩展，0.34 MiB"></a>
   <a href="https://docs.qq.com/doc/DUFpJcFBHdWNkVm9G" title="记忆坞微信交流群，在腾讯文档查看进群二维码"><img src="docs/readme/wechat-zh.svg" width="156" height="46" alt="记忆坞微信交流群，在腾讯文档查看进群二维码"></a>
 </p>
 
@@ -155,11 +155,11 @@
 
 要是只记得文件名，搜 `开头草稿.txt` 也能找到这段对话。在「附件」里点「查看原文」，就能回到发文件的那条消息。已经存到本机的内容，换了账号也能离线看。
 
-把ChatGPT、Claude、DeepSeek的导出包，或Google Takeout里的Gemini活动记录拖进「导入到记忆坞」。Markdown和纯文本笔记也可以一起收进来。[支持的格式](docs/guide.zh-CN.md#导入文件)
+把ChatGPT、Claude、DeepSeek的导出包，或Google Takeout里的Gemini活动记录拖进「导入与同步 → 文件导入」。Markdown和纯文本笔记也可以一起收进来。[支持的格式](docs/guide.zh-CN.md#导入文件)
 
 ChatGPT导出包超过200 MiB，或者里面有多份编号JSON？直接选原始ZIP，桌面端会按编号读取分片，并提取对话引用的附件。[大小限制和异常处理](docs/guide.zh-CN.md#导入文件)
 
-想找在原工具里归档的对话，打开「筛选 → 来源归档状态」。怀疑同步少了几条，可以在「本地同步」展开对应工具，查看识别结果、未收录原因，再决定是否[单独重扫](docs/guide.zh-CN.md#本地来源)。
+想找在原工具里归档的对话，打开「筛选 → 来源归档状态」。怀疑同步少了几条，可以在「导入与同步 → 本地同步」展开对应工具，查看识别结果、未收录原因，再决定是否[单独重扫](docs/guide.zh-CN.md#本地来源)。
 
 记忆坞会自动同步支持的本机工具里新增或有变动的对话。要收录网页对话，配对Chrome或Edge扩展，打开对应页面。扩展只能收录页面上能读取的消息。
 
@@ -188,21 +188,21 @@ AI厂商之间的竞争越激烈，对我们越有利。今天这家好用就用
 
 [最新正式版](https://github.com/Evvvvvvvan/MemoDock/releases/latest) · [查看每版变化和操作步骤](CHANGELOG.md)。如果你正在阅读开发分支，表中的目标版本可能尚未发布。
 
-| 平台 | 下载v0.0.25 | 其他格式 |
+| 平台 | 下载v0.0.26 | 其他格式 |
 | --- | --- | --- |
-| macOS 14+ · Apple芯片 | [应用ZIP · 7.05 MiB](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-macos-arm64.zip) | [DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-macos-arm64.dmg) |
-| macOS 14+ · Intel处理器（x86_64） | [应用ZIP · 7.79 MiB](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-macos-x64.zip) | [DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-macos-x64.dmg) |
-| Windows x64 | [安装包 · 8.13 MiB](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-windows-x64-setup.exe) | [单文件EXE](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-windows-x64.exe) · [便携ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-windows-x64.zip) |
-| Chrome / Edge 116+ | [浏览器扩展](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/MemoDock-0.0.25-browser-extension.zip) | [安装与配对](docs/guide.zh-CN.md#浏览器扩展) |
+| macOS 14+ · Apple芯片 | [应用ZIP · 7.08 MiB](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-macos-arm64.zip) | [DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-macos-arm64.dmg) |
+| macOS 14+ · Intel处理器（x86_64） | [应用ZIP · 7.83 MiB](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-macos-x64.zip) | [DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-macos-x64.dmg) |
+| Windows x64 | [安装包 · 8.16 MiB](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-windows-x64-setup.exe) | [单文件EXE](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-windows-x64.exe) · [便携ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-windows-x64.zip) |
+| Chrome / Edge 116+ | [浏览器扩展](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/MemoDock-0.0.26-browser-extension.zip) | [安装与配对](docs/guide.zh-CN.md#浏览器扩展) |
 
-上表列的是下载大小。Mac版采用临时签名，未经Apple公证，Windows版未签名。打开前请按[安装指南](docs/guide.zh-CN.md#安装桌面应用)核对[SHA-256](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.25/SHA256SUMS.txt)。
+上表列的是下载大小。Mac版采用临时签名，未经Apple公证，Windows版未签名。打开前请按[安装指南](docs/guide.zh-CN.md#安装桌面应用)核对[SHA-256](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.26/SHA256SUMS.txt)。
 
-1. **打开桌面端。** Mac用户请先把MemoDock拖到「应用程序」，从那里打开。[旧版提示更新失败？](docs/guide.zh-CN.md#在应用内升级) 首次启动会自动同步支持的本机历史。在「本地同步」里可以逐个开关来源。如果只想看示例，请使用没有个人历史的独立系统账号。
-2. **按需配对浏览器扩展。** 解压扩展，在浏览器的扩展管理页开启开发者模式，加载解压后的目录。在桌面端「数据与设置 → 配对与安全」生成6位配对码，填到扩展侧栏。打开网页对话，回复结束后扩展就会收录页面上可读的消息。
-3. **找回原文。** 按 `⌘ K` 或 `Ctrl+K` 搜一句话或一个文件名。打开结果，点「导入与续聊」就能选择下一个AI。
-4. **多台电脑一起用。** 在「项目接力 → 设备互联」里选自己的网盘同步文件夹、WebDAV或自建中心。[设置自动同步和换机恢复](docs/devices.zh-CN.md)。
+1. **打开桌面端。** Mac用户请先把MemoDock拖到「应用程序」，从那里打开。[旧版提示更新失败？](docs/guide.zh-CN.md#在应用内升级) 首次启动会自动同步支持的本机历史。在「导入与同步 → 本地同步」里可以逐个开关来源。如果只想看示例，请使用没有个人历史的独立系统账号。
+2. **按需配对浏览器扩展。** 解压扩展，在浏览器的扩展管理页开启开发者模式，加载解压后的目录。在桌面端打开「导入与同步 → 网页扩展」，点「生成配对码」，把6位数字填到扩展侧栏。打开网页对话，回复结束后扩展就会收录页面上可读的消息。
+3. **找回原文。** 打开侧栏顶部的「快速命令」（`⌘ K` 或 `Ctrl+K`），搜一句话或一个文件名。打开结果，点「导入与续聊」就能选择下一个AI。
+4. **多台电脑一起用。** 打开侧栏底部的「设备互联 → 自动同步与备份」，选择网盘同步文件夹、WebDAV或自建中心。使用自建中心时，先到「设备互联 → 我的设备组」建立或加入设备组。[设置自动同步和换机恢复](docs/devices.zh-CN.md)。
 
-**试试上面的例子。** 打开[9段虚构对话和2个文本附件](docs/readme/cases/chats-zh.json)，点 **Download raw file**，把JSON拖进「导入到记忆坞」。搜「第一步」，打开「那句开头我想留着」。想试项目记忆，把「回答能不能再短一点」和「改完还得像我自己写的」关联到同一个项目，自己选出要记住的几句。
+**试试上面的例子。** 打开[9段虚构对话和2个文本附件](docs/readme/cases/chats-zh.json)，点 **Download raw file**，把JSON拖进「导入与同步 → 文件导入」。搜「第一步」，打开「那句开头我想留着」。想试项目记忆，把「回答能不能再短一点」和「改完还得像我自己写的」关联到同一个项目，自己选出要记住的几句。
 
 [用蓝染体验课的报名通知和候补安排练习区分「已决定」和「待验证」](docs/guide.zh-CN.md#试用日常对话) · [查看交接稿](docs/images/decisions-zh.png)
 
@@ -269,7 +269,7 @@ Codex、Claude Code、Gemini CLI、Cursor、OpenCode、DeepSeek Harness、Hermes
 
 **换一个Agent继续。** 在「项目接力 → 上下文」看它能带走什么，再从项目根目录启动。项目Stdio和HTTP项目密钥提供6个工具，可以读取上下文、只取上次之后的变化、核对证据和提交候选。查看[开场命令、SDK与记忆交换格式](docs/project-context.md#中文上手)。
 
-原有全库连接提供[10个工具](docs/mcp.md#tools)。在「MCP接入」选择客户端，预览配置并确认写入，然后在客户端重新加载MCP。用Stdio可以按需启动服务，使用本机Streamable HTTP时请保持桌面端运行。
+原有全库连接提供[10个工具](docs/mcp.md#tools)。在「数据与设置 → MCP接入 → 客户端」选择要接入的工具，预览配置并确认写入，然后在客户端重新加载MCP。用Stdio可以按需启动服务，使用本机Streamable HTTP时请保持桌面端运行。
 
 | Agent要做的事 | 工具 | 返回或写入的内容 |
 | --- | --- | --- |
@@ -283,7 +283,7 @@ Codex、Claude Code、Gemini CLI、Cursor、OpenCode、DeepSeek Harness、Hermes
 
 ## 技术实现
 
-我希望记忆坞能一直开着，想查一句话时随手就能查。我用Go和[Viva](https://github.com/vivaui/viva)构建了桌面端。Mac版ZIP（Apple芯片）为7.05 MiB，Windows安装包为8.13 MiB。全文检索在本机运行，不用先下载模型。
+我希望记忆坞能一直开着，想查一句话时随手就能查。我用Go和[Viva](https://github.com/vivaui/viva)构建了桌面端。Mac版ZIP（Apple芯片）为7.08 MiB，Windows安装包为8.16 MiB。全文检索在本机运行，不用先下载模型。
 
 **内存占用。** 在一台Mac上测试v0.0.13时，本地归档中有252段对话、11,852条消息和206条附件记录。用系统进程接口采样21次，物理内存占用的中位数约为111 MiB。这个数字只反映当时的负载。
 

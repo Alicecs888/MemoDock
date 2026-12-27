@@ -51,6 +51,7 @@ type adminMCP struct {
 	skill, basic, raw               bool
 	query, alternatives, platform   string
 	budget, batch, activityID       int
+	evidenceID                      int
 	result                          adminRecall
 	capturedAt, rawSearch, expanded string
 	activities                      []adminAudit
@@ -274,7 +275,7 @@ func (m *model) adminClientChange(remove bool) {
 		path, verb = "/api/mcp/uninstall", tr("移除")
 	}
 	valid := func() bool {
-		return m.pane == "mcp" && s.target == target && s.transport == transport && s.skill == skill
+		return m.pane == "mcp" && s.tab == "客户端" && s.target == target && s.transport == transport && s.skill == skill
 	}
 	var preview adminConfigChange
 	m.adminAction(tr("正在检查目标文件"), path, adminInstallBody(target, transport, skill, remove, true), &preview, func() {
@@ -338,6 +339,7 @@ func adminAlternatives(text string) []string {
 }
 
 func (s *adminMCP) clearResults() {
+	s.evidenceID++
 	s.batch = 0
 	s.result = adminRecall{}
 	s.raw = false
@@ -352,6 +354,7 @@ func (m *model) runAdminSearch(next bool) {
 		m.notice(tr("请先输入检索词"))
 		return
 	}
+	s.evidenceID++
 	body := map[string]any{"query": query}
 	if s.basic {
 		body["platform"] = s.platform
@@ -584,8 +587,14 @@ func adminEvidenceMatches(src detail, e adminEvidence, captured string) bool {
 	return true
 }
 func (m *model) openAdminEvidence(e adminEvidence, captured string) {
+	s := &m.adminState.mcp
+	s.evidenceID++
+	tab, id := s.tab, s.evidenceID
 	var result struct{ Conversation detail }
 	m.adminRead("/api/conversations/"+url.PathEscape(e.ConversationID), &result, func() {
+		if s.tab != tab || s.evidenceID != id {
+			return
+		}
 		if !adminEvidenceMatches(result.Conversation, e, captured) {
 			m.notice(tr("对话已更新或原文范围不完整，请重新检索"))
 			return

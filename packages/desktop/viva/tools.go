@@ -46,6 +46,7 @@ type toolState struct {
 	imported                         *importSummary
 	commands                         []summary
 	command, commandFrom             string
+	commandRoute, commandBack        string
 	commandFocus, commandPending     bool
 	commandRev                       int
 	stopCommand, stopAttach          func()
@@ -98,22 +99,16 @@ func (m *model) importPage() {
 	if chat {
 		preview = tr("内容预览")
 	}
-	toolPane(tr("导入到记忆坞"), func() {
-		if m.doc.Text != "" {
-			ui.Text(preview).FontSize(12).Muted()
-			return
-		}
-		ui.Text(tr("归档格式")).FontSize(12).Muted()
-		ui.Select(&m.format, []string{"auto", "chatgpt", "claude", "deepseek", "gemini", "memodock"}, func(id string) string { return formats[id] }).Small().Width(138).Disabled(m.importing)
-	}, func() {
+	toolPane(tr("导入与同步"), m.sourceTabs, func() {
 		if m.doc.Text != "" {
 			ui.Column().FillWidth().Grow(1).Pad(20).Gap(14).Children(func() {
 				adminLine(func() {
 					m.icon("paperclip", 18)
+					ui.Text(preview).FontSize(12).Muted()
 					ui.Text(m.filename).Width(0).Grow(1).Ellipsis().EllipsisTooltip(true).FontSize(15).Bold()
 					ui.Text(m.doc.Format).FontSize(12).Muted()
 				})
-				hint, button := tr("文档仅保存在本机，导入后可在项目接力中关联。"), tr("确认导入文档")
+				hint, button := tr("导入后可在项目接力中关联。开启双向同步或仅备份时，文档会加密上传到所选位置。"), tr("确认导入文档")
 				if chat {
 					hint, button = tr("请核对角色和正文。确认后将整段对话存入本机，预览仅展示开头部分。"), tr("确认导入对话")
 				}
@@ -133,58 +128,11 @@ func (m *model) importPage() {
 			return
 		}
 		ui.Scroll().FillWidth().Grow(1).Pad(20).Gap(16).Scrollbars().Children(func() {
-			ui.Row().FillWidth().Gap(12).Children(func() {
-				ui.Column().Width(0).Grow(1).Height(150).Pad(14).Gap(7).Border(1, t.Border).Radius(10).Children(func() {
-					ui.Row().FillWidth().Items(ui.Center).Gap(9).Children(func() {
-						ui.Text(tr("本地Agent")).Bold().FontSize(15)
-						ui.Spacer()
-						for _, id := range []string{"codex", "claude_code", "pi", "trae_cn"} {
-							m.icon(id, 18)
-						}
-					})
-					ui.Wrap(tr("从这台电脑上的应用和命令行工具同步会话。")).FillWidth().FontSize(12).LineHeight(17).Muted()
-					ui.Spacer()
-					ui.Row().FillWidth().Items(ui.Center).Gap(6).Children(func() {
-						if ui.Button(tr("管理来源")).Small().Outline().Clicked() {
-							m.openView("agents", "")
-						}
-						label := tr("立即同步")
-						if m.syncing {
-							label = tr("同步中…")
-						}
-						if ui.Button(label).Small().Primary().Disabled(m.syncing || m.importing).Clicked() {
-							m.sync()
-						}
-					})
-				})
-				ui.Column().Width(0).Grow(1).Height(150).Pad(14).Gap(7).Border(1, t.Border).Radius(10).Children(func() {
-					ui.Row().FillWidth().Items(ui.Center).Gap(9).Children(func() {
-						ui.Text(tr("网页AI")).Bold().FontSize(15)
-						ui.Spacer()
-						for _, id := range []string{"chatgpt", "claude", "gemini", "deepseek"} {
-							m.icon(id, 18)
-						}
-					})
-					ui.Wrap(tr("在 Chrome 或 Edge 中配对扩展，收录你打开的网页对话。")).FillWidth().FontSize(12).LineHeight(17).Muted()
-					ui.Spacer()
-					if ui.Button(tr("配对扩展")).Small().Outline().Clicked() {
-						m.adminState.settings.tab = "配对与安全"
-						m.openView("settings", "")
-					}
-				})
-			})
-			ui.Row().FillWidth().Gap(9).Items(ui.Center).Children(func() {
+			adminLine(func() {
 				ui.Text(tr("从文件导入")).Bold().FontSize(14)
 				ui.Spacer()
-				if ui.Button(tr("Pi 会话文件…")).Small().Outline().Disabled(m.importing).Clicked() {
-					m.pickAgentFile("pi")
-				}
-				if ui.Button(tr("oh-my-pi 会话文件…")).Small().Outline().Disabled(m.importing).Clicked() {
-					m.pickAgentFile("omp")
-				}
-				if ui.Button(tr("Trae CN 导出文件…")).Small().Outline().Disabled(m.importing).Clicked() {
-					m.pickAgentFile("trae_cn")
-				}
+				ui.Text(tr("归档格式")).FontSize(12).Muted()
+				ui.Select(&m.format, []string{"auto", "chatgpt", "claude", "deepseek", "gemini", "memodock"}, func(id string) string { return formats[id] }).Small().Width(138).Disabled(m.importing)
 			})
 			ui.Row().FillWidth().Background(t.Muted).Border(1, t.Border).Radius(12).PadX(20).PadY(22).Gap(16).Items(ui.Center).Children(func() {
 				ui.Column().Size(50, 50).Background(t.Selection).Radius(13).Items(ui.Center).Justify(ui.Center).Children(func() {
@@ -230,6 +178,19 @@ func (m *model) importPage() {
 					}
 				})
 			}
+			ui.Row().FillWidth().Gap(9).Items(ui.Center).Children(func() {
+				ui.Text(tr("其他会话文件")).Bold().FontSize(14)
+				ui.Spacer()
+				if ui.Button(tr("Pi 会话文件…")).Small().Outline().Disabled(m.importing).Clicked() {
+					m.pickAgentFile("pi")
+				}
+				if ui.Button(tr("oh-my-pi 会话文件…")).Small().Outline().Disabled(m.importing).Clicked() {
+					m.pickAgentFile("omp")
+				}
+				if ui.Button(tr("Trae CN 导出文件…")).Small().Outline().Disabled(m.importing).Clicked() {
+					m.pickAgentFile("trae_cn")
+				}
+			})
 			ui.Column().FillWidth().Gap(9).Children(func() {
 				ui.Text(tr("支持的来源")).FontSize(14).Bold()
 				ui.Column().FillWidth().PadX(15).Border(1, t.Border).Radius(10).Children(func() {
@@ -462,13 +423,56 @@ const (
 	commandGap          = 2
 )
 
+type quickAction struct {
+	label, icon, id, section, aliases string
+}
+
+func (m *model) quickActions(query string) []quickAction {
+	actions := []quickAction{
+		{"同步本地对话", "arrow.triangle.2.circlepath", "sync", "本地同步", "立即同步"},
+		{"项目接力与记忆", "arrow.triangle.branch", "relay", "", "交接 项目上下文 handoff memory"},
+		{"附件", "paperclip", "attachments", "", "文件 attachments"},
+		{"导入到记忆坞", "square.and.arrow.down", "import", "导入与同步", "导入与同步 文件导入 import & sync files zip json"},
+		{"本地同步与来源", "externaldrive", "agents", "导入与同步", "管理来源 本地Agent local sync sources"},
+		{"浏览器扩展配对", "point.3.connected.trianglepath.dotted", "webpair", "导入与同步", "配对扩展 网页扩展 配对码 web extension chrome edge one-time pairing code"},
+		{"设备互联", "point.3.connected.trianglepath.dotted", "device", "我的设备组", "多机 我的设备组 邀请设备 设备配对 建立中心 加入设备组 device group devices hub pair invite cluster"},
+		{"局域网收发", "point.3.connected.trianglepath.dotted", "lan", "设备互联", "局域网直连 发送 接收 local network"},
+		{"跨设备同步与备份", "arrow.triangle.2.circlepath", "vault", "设备互联", "云端 云备份 网盘 同步文件夹 备份恢复 自动同步与备份 换机 加密链接 sync & backup sync folder encrypted link webdav cloud onedrive icloud dropbox"},
+		{"MCP接入", "point.3.connected.trianglepath.dotted", "mcp", "数据与设置", "客户端 mcp clients stdio"},
+		{"检索试跑", "magnifyingglass", "playground", "MCP接入", "mcp检索"},
+		{"取用记录", "list.bullet", "activity", "MCP接入", "mcp记录"},
+		{"本地备份与恢复", "externaldrive", "storage", "数据与设置", "数据与备份 数据目录 导出完整 ZIP 快照 恢复 清理孤立附件 重建索引 data & backup restore export full zip rebuild index open folder"},
+		{"配对与安全", "gearshape", "security", "数据与设置", "权限 严格配对 端口 地址 port strict pairing"},
+		{"切换深色或浅色外观", "gearshape", "theme", "常规", "外观 主题 dark light"},
+		{"立即创建数据库快照备份", "externaldrive", "backup", "数据与备份", "本机快照 snapshot"},
+		{"数据与设置", "gearshape", "settings", "常规", "语言 更新 启动 update language settings"},
+	}
+	if m.commandFrom == "" && m.reader.ID != "" && len(m.reader.Messages) > 0 {
+		actions = append([]quickAction{{"导入与续聊", "arrow.triangle.branch", "transfer", "", "续写 continue"}}, actions...)
+	}
+	filtered := actions[:0]
+	for _, cmd := range actions {
+		// 空搜索先显示主要页面，输入关键词后可以直达组内功能。
+		if query == "" {
+			switch cmd.id {
+			case "webpair", "lan", "vault", "storage", "security", "playground", "activity":
+				continue
+			}
+		} else if !strings.Contains(strings.ToLower(tr(cmd.label)+" "+cmd.label+" "+cmd.id+" "+cmd.aliases), query) {
+			continue
+		}
+		filtered = append(filtered, cmd)
+	}
+	return filtered
+}
+
 func (m *model) commandsPage() {
 	t := ui.PageTheme()
 	toolPane(tr("快速命令"), func() {
 		ui.Text(tr("↑ ↓ 选择     ↩ 打开     Esc 返回")).FontSize(12).Muted()
 	}, func() {
 		ui.Column().FillWidth().Grow(1).Pad(20).Gap(12).Children(func() {
-			input := ui.TextField(&m.command, tr("搜索对话或命令"), tr("搜索对话标题、正文或操作名")).Icon(m.symbol("magnifyingglass")).FillWidth().Small()
+			input := ui.TextField(&m.command, tr("搜索对话或命令"), tr("搜索标题、正文、附件名或操作")).Icon(m.symbol("magnifyingglass")).FillWidth().Small()
 			input.OnKey(m.commandKey)
 			if m.commandFocus {
 				input.RequestFocus()
@@ -482,24 +486,7 @@ func (m *model) commandsPage() {
 				return
 			}
 			query := strings.ToLower(strings.TrimSpace(m.command))
-			actions := [][3]string{
-				{tr("同步本地对话"), "arrow.triangle.2.circlepath", "sync"},
-				{tr("切换深色或浅色外观"), "gearshape", "theme"},
-				{tr("立即创建数据库快照备份"), "externaldrive", "backup"},
-				{tr("项目接力与记忆"), "arrow.triangle.branch", "relay"},
-				{tr("附件"), "paperclip", "attachments"}, {tr("导入到记忆坞"), "square.and.arrow.down", "import"},
-				{tr("本地同步与来源"), "externaldrive", "agents"}, {tr("MCP接入"), "point.3.connected.trianglepath.dotted", "mcp"},
-				{tr("数据与设置"), "gearshape", "settings"},
-			}
-			if m.commandFrom == "" && m.reader.ID != "" && len(m.reader.Messages) > 0 {
-				actions = append([][3]string{{tr("导入与续聊"), "arrow.triangle.branch", "transfer"}}, actions...)
-			}
-			filtered := actions[:0]
-			for _, cmd := range actions {
-				if strings.Contains(strings.ToLower(cmd[0]+" "+cmd[2]), query) {
-					filtered = append(filtered, cmd)
-				}
-			}
+			filtered := m.quickActions(query)
 			m.commandCount = len(m.commands) + len(filtered)
 			if m.commandCount == 0 {
 				m.toolEmpty("tool:magnifyingglass", tr("没有匹配的对话或命令"), tr("试试更短的关键词，或输入「备份」「同步」等操作名。"))
@@ -571,7 +558,7 @@ func (m *model) commandsPage() {
 					})
 				}
 				for _, cmd := range filtered {
-					row(cmd[0], cmd[1], "", "", func() { m.runCommand(cmd[2]) })
+					row(tr(cmd.label), cmd.icon, tr(cmd.section), "", func() { m.runCommand(cmd.id) })
 				}
 			})
 		})
@@ -580,6 +567,18 @@ func (m *model) commandsPage() {
 
 func (m *model) runCommand(cmd string) {
 	switch cmd {
+	case "device":
+		m.openView("device", "我的设备组")
+	case "lan":
+		m.openView("device", "局域网直连")
+	case "vault":
+		m.openView("device", "自动同步与备份")
+	case "mcp", "playground", "activity":
+		m.adminState.mcp.tab = map[string]string{"mcp": "客户端", "playground": "检索试跑", "activity": "取用记录"}[cmd]
+		m.openView("mcp", "")
+	case "storage", "security", "settings":
+		m.adminState.settings.tab = map[string]string{"storage": "数据与备份", "security": "配对与安全", "settings": "常规"}[cmd]
+		m.openView("settings", "")
 	case "transfer":
 		if m.commandFrom == "" && m.reader.ID != "" && len(m.reader.Messages) > 0 {
 			m.leavePane()
@@ -600,7 +599,9 @@ func (m *model) runCommand(cmd string) {
 		m.api("POST", "/api/backup", nil, nil, func(err error) {
 			if err == nil {
 				m.notice(tr("数据库快照已保存"))
-				m.adminChanged("backup_restored")
+				if m.pane == "settings" && m.adminState.settings.tab == "数据与备份" {
+					m.adminReload()
+				}
 			} else {
 				m.fail(err)
 			}
