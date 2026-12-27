@@ -10,7 +10,9 @@ import (
 const addressInUse = syscall.EADDRINUSE
 const diskFull = syscall.ENOSPC
 
-func lockColdArchive(path string) *os.File { return nil }
+func sourceHasLinks(_ string, info os.FileInfo) (bool, error) {
+	return info.Sys().(*syscall.Stat_t).Nlink > 1, nil
+}
 
 func zipAvailableSpace(file *os.File) (uint64, error) {
 	var disk syscall.Statfs_t

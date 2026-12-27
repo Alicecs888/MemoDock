@@ -128,18 +128,32 @@ func TestWindowsColdArchiveSnapshot(t *testing.T) {
 			t.Fatal(err)
 		}
 		row, err := view.One("SELECT value FROM items")
-		if writer, openErr := os.OpenFile(path, os.O_RDWR, 0); openErr == nil {
-			writer.Close()
-			t.Error("冷快照期间允许写入")
+		copyDir := view.conn.temporary
+		if closeErr := view.Close(); err != nil || closeErr != nil || integer(row["value"]) != 42 {
+			t.Fatal(row, err, closeErr)
 		}
-		if closeErr := view.Close(); err != nil || closeErr != nil || integer(row["value"]) != 42 || view.conn.temporary != "" {
-			t.Fatal(row, err, closeErr, view.conn.temporary)
+		if copyDir != "" {
+			if _, err := os.Stat(copyDir); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("快照关闭后仍留下临时副本", err)
+			}
 		}
 	}
 	if files, err := os.ReadDir(dir); err != nil || len(files) != 1 || !bytes.Equal(data, snapshotBytes(t, path)) {
 		t.Fatal(files, err)
 	}
-	sessionFixtureDB(t, path, "INSERT INTO items VALUES(43)")
+	// 读取一个稳定视图时，桌面和别的进程仍需能向原库追加。
+	view, err := OpenSnapshot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer view.Close()
+	db = sessionFixtureDB(t, path, "INSERT INTO items VALUES(43)")
+	for connection, want := range map[*Store]int{view: 1, db: 2} {
+		row, err := connection.One("SELECT count(*) AS n FROM items")
+		if err != nil || integer(row["n"]) != want {
+			t.Fatal(row, err)
+		}
+	}
 }
 
 func TestWindowsSnapshotDiskFull(t *testing.T) {
@@ -148,7 +162,7 @@ func TestWindowsSnapshotDiskFull(t *testing.T) {
 		t.Fatal(err)
 	}
 	var dir string
-	_, err := copySourceSnapshot(path, errors.New("读取失败"), func(dst io.Writer, src io.Reader) (int64, error) {
+	_, err := copySourceSnapshot(path, func(dst io.Writer, src io.Reader) (int64, error) {
 		dir = filepath.Dir(dst.(*os.File).Name())
 		written, err := io.CopyN(dst, src, 1)
 		if err != nil {

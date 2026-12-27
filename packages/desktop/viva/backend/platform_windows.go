@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -12,16 +13,14 @@ import (
 const addressInUse = windows.WSAEADDRINUSE
 const diskFull = windows.ERROR_DISK_FULL
 
-func lockColdArchive(path string) *os.File {
-	name, err := windows.UTF16PtrFromString(path)
+func sourceHasLinks(path string, _ os.FileInfo) (bool, error) {
+	file, err := os.Open(path)
 	if err != nil {
-		return nil
+		return false, err
 	}
-	handle, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
-	if err != nil {
-		return nil
-	}
-	return os.NewFile(uintptr(handle), path)
+	var info windows.ByHandleFileInformation
+	err = windows.GetFileInformationByHandle(windows.Handle(file.Fd()), &info)
+	return info.NumberOfLinks > 1, errors.Join(err, file.Close())
 }
 
 func collectBirth(st os.FileInfo) string {
