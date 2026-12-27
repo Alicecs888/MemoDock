@@ -22,6 +22,8 @@ type devicePanel struct {
 	deviceTransfer
 	vault                                           deviceVault
 	group                                           deviceGroup
+	source                                          relayBoard
+	errorText                                       string
 	mode, route, target, code, address, query, busy string
 	selected                                        map[string]bool
 	memories                                        bool
@@ -30,10 +32,16 @@ type devicePanel struct {
 	clear                                           func() (bool, error)
 }
 
+func newDevicePanel(route string) *devicePanel {
+	d := &devicePanel{mode: "接收", route: route, selected: map[string]bool{}}
+	d.group.tab, d.group.setup, d.group.listen = "管理设备", "建立中心", "0.0.0.0:43150"
+	return d
+}
+
 func (m *model) openDevice() {
 	r := &m.relayState
-	d := &devicePanel{mode: "接收", route: "局域网直连", target: r.project, selected: map[string]bool{}}
-	d.group.tab, d.group.setup, d.group.listen = "管理设备", "建立中心", "0.0.0.0:43150"
+	d := newDevicePanel("局域网直连")
+	d.source, d.target = r.board, r.project
 	r.device, r.panel, r.errorText = d, "device", ""
 	if r.project != "" {
 		d.mode = "发送"
@@ -48,12 +56,16 @@ func (m *model) clearDeviceSecrets(d *devicePanel) {
 	}
 	d.code, d.Invite, d.group.Invite = "", "", ""
 	d.vault.key, d.vault.password, d.vault.saved = "", "", false
-	if d.clear != nil {
+	m.clearSecret(&d.clear)
+}
+
+func (m *model) clearSecret(clear *func() (bool, error)) {
+	if *clear != nil {
 		// Viva仅清除本次复制的内容，保留后来复制的文本。
-		if _, err := d.clear(); err != nil {
+		if _, err := (*clear)(); err != nil {
 			m.notice(tr("无法清除剪贴板中的敏感内容，请手动清除"))
 		}
-		d.clear = nil
+		*clear = nil
 	}
 }
 
@@ -71,7 +83,10 @@ func (m *model) closeDevice() {
 	if d == nil {
 		return
 	}
-	r.device, r.panel, r.errorText = nil, "", ""
+	r.device = nil
+	if r.panel == "device" {
+		r.panel, r.errorText = "", ""
+	}
 	m.revokeGroupInvite(d.group.Invite)
 	m.clearDeviceSecrets(d)
 	if d.busy != "accept" && (d.State == "offering" || d.State == "preview") {
@@ -79,10 +94,19 @@ func (m *model) closeDevice() {
 	}
 }
 
+func (m *model) setDeviceError(text string) {
+	if m.pane == "device" || m.pane == "commands" && m.commandFrom == "device" {
+		m.relayState.device.errorText = text
+	} else {
+		m.relayState.errorText = text
+	}
+}
+
 func (m *model) deviceSettings(args map[string]any, result any, apply func()) {
 	r := &m.relayState
 	d := r.device
-	d.busy, r.errorText = args["type"].(string), ""
+	d.busy = args["type"].(string)
+	m.setDeviceError("")
 	m.backend("device", []any{args}, nil, func(raw json.RawMessage, err error) {
 		if err == nil {
 			err = json.Unmarshal(raw, result)
@@ -91,14 +115,14 @@ func (m *model) deviceSettings(args map[string]any, result any, apply func()) {
 			if info, ok := result.(*groupInfo); ok && d.busy == "invite" && err == nil {
 				m.revokeGroupInvite(info.Invite)
 			}
-			if err != nil && d.busy != "group" && d.busy != "vault" {
+			if err != nil && d.busy != "group" && d.busy != "vault" && d.busy != "projects" {
 				m.notice(tr(err.Error()))
 			}
 			return
 		}
 		d.busy = ""
 		if err != nil {
-			r.errorText = tr(err.Error())
+			m.setDeviceError(tr(err.Error()))
 			return
 		}
 		apply()
@@ -115,12 +139,12 @@ func (m *model) deviceRequest(action string) {
 	switch action {
 	case "offer":
 		var ids []string
-		for _, c := range r.board.Conversations {
+		for _, c := range d.source.Conversations {
 			if !c.Imported && d.selected[c.ID] {
 				ids = append(ids, c.ID)
 			}
 		}
-		args["address"], args["project"], args["scope"] = d.address, r.project, r.board.FolderScope
+		args["address"], args["project"], args["scope"] = d.address, d.source.Project, d.source.FolderScope
 		args["ids"], args["memories"] = ids, d.memories
 		if d.route == "我的设备组" {
 			args["address"], args["targets"] = "group", d.group.recipients()
@@ -135,7 +159,7 @@ func (m *model) deviceRequest(action string) {
 	}
 	d.busy = action
 	if action != "status" {
-		r.errorText = ""
+		m.setDeviceError("")
 	}
 	m.backend("device", []any{args}, nil, func(raw json.RawMessage, err error) {
 		var next deviceTransfer
@@ -159,7 +183,7 @@ func (m *model) deviceRequest(action string) {
 		}
 		d.busy = ""
 		if err != nil {
-			r.errorText = tr(err.Error())
+			m.setDeviceError(tr(err.Error()))
 			expires, _ := time.Parse(time.RFC3339, d.Expires)
 			if !expires.IsZero() && !time.Now().Before(expires) {
 				d.State, d.Titles = "expired", nil
@@ -179,7 +203,8 @@ func (m *model) deviceRequest(action string) {
 		} else if action != "status" {
 			d.deviceTransfer = next
 		} else {
-			d.State, r.errorText = next.State, ""
+			d.State = next.State
+			m.setDeviceError("")
 		}
 		if d.State != "offering" || d.route == "我的设备组" && action == "offer" {
 			m.clearDeviceSecrets(d)
@@ -215,16 +240,8 @@ func (m *model) deviceView() {
 	d := r.device
 	switch d.State {
 	case "":
-		if ui.Choice(&d.route, []string{"局域网直连", "我的设备组", "自动同步与备份"}, tr).FillWidth().Height(32).Disabled(d.busy != "").Changed() {
-			m.revokeGroupInvite(d.group.Invite)
-			m.clearDeviceSecrets(d)
-			r.errorText = ""
-			switch d.route {
-			case "我的设备组":
-				m.groupRequest("group", "")
-			case "自动同步与备份":
-				m.vaultRequest("vault")
-			}
+		if m.pane != "device" && ui.Choice(&d.route, deviceRoutes, tr).FillWidth().Height(32).Disabled(d.busy != "").Changed() {
+			m.enterDeviceRoute(d)
 		}
 		if d.route == "自动同步与备份" {
 			m.deviceVaultView(d)
@@ -234,8 +251,16 @@ func (m *model) deviceView() {
 			m.deviceGroupView(d)
 			return
 		}
-		if ui.Choice(&d.mode, []string{"发送", "接收"}, tr).FillWidth().Height(30).DisabledOptions([]bool{r.project == "" || d.busy != "", d.busy != ""}).Changed() {
-			d.code, r.errorText = "", ""
+		if m.pane == "device" {
+			relayHint(tr("同一局域网内，使用一次性邀请发送或接收项目内容。"))
+		}
+		if ui.Choice(&d.mode, []string{"发送", "接收"}, tr).FillWidth().Height(30).DisabledOptions([]bool{m.pane != "device" && r.project == "" || d.busy != "", d.busy != ""}).Changed() {
+			d.code = ""
+			d.resetSelection()
+			m.setDeviceError("")
+			if m.pane == "device" && d.mode == "发送" {
+				m.loadDeviceProjects(d, d.source.Project)
+			}
 		}
 		if d.mode == "发送" {
 			m.deviceSender(d)
@@ -324,14 +349,18 @@ func (m *model) deviceView() {
 
 func (m *model) copySecret(d *devicePanel, label, secret string) {
 	if ui.Button(label).Primary().Disabled(secret == "" || d.busy != "" && d.busy != "status").Clicked() {
-		clear, err := app.SetSensitiveClipboardText(secret)
-		if err != nil {
-			m.notice(tr("复制失败，请重新尝试"))
-		} else {
-			d.clear = clear
-			m.notice(tr("已复制到剪贴板"))
-		}
+		m.copySensitiveText(secret, &d.clear)
 	}
+}
+
+func (m *model) copySensitiveText(secret string, clear *func() (bool, error)) {
+	reset, err := app.SetSensitiveClipboardText(secret)
+	if err != nil {
+		m.notice(tr("复制失败，请重新尝试"))
+		return
+	}
+	*clear = reset
+	m.notice(tr("已复制到剪贴板"))
 }
 
 func (m *model) deviceTarget(d *devicePanel) {
@@ -382,6 +411,9 @@ func (m *model) deviceReceiver(d *devicePanel) {
 }
 
 func (m *model) deviceSender(d *devicePanel) {
+	if m.pane == "device" && !m.deviceSource(d) {
+		return
+	}
 	busy := d.busy != ""
 	relayLine(30, func() {
 		ui.Text(tr("本机地址")).FontSize(13)
@@ -422,16 +454,32 @@ func (m *model) deviceContents(d *devicePanel) {
 	})
 	relayHint(tr("仅发送标题、用户和助手的正文与时间。跳过附件、思考和工具记录。文字仍可能含隐私。每次最多2万条消息、32 MiB。"))
 	relayHint(tr("接收端融合后，若开启双向同步或仅备份，这些内容也会随全库上传。"))
-	chats := m.relayState.board.Conversations
+	chats := d.source.Conversations
 	choices := make([]int, 0, len(chats))
 	q := strings.ToLower(strings.TrimSpace(d.query))
+	hidden := len(d.selected)
 	for i, c := range chats {
 		if !c.Imported && (q == "" || strings.Contains(strings.ToLower(m.relaySourceName(c)), q)) {
 			choices = append(choices, i)
+			if d.selected[c.ID] {
+				hidden--
+			}
 		}
 	}
+	if hidden > 0 {
+		relayLine(28, func() {
+			ui.Textf(tr("另有 %d 段已选对话不在当前筛选内，仍会发送。"), hidden).FontSize(13).Bold()
+			if ui.Button(tr("清除筛选")).Small().Outline().Disabled(busy).Clicked() {
+				d.query, d.page = "", 0
+			}
+		})
+	}
 	if len(choices) == 0 {
-		relayHint(tr("没有可选对话。已接收的对话不能在这里手动转发。"))
+		if q != "" {
+			relayHint(tr("没有匹配的对话"))
+		} else {
+			relayHint(tr("没有可选对话。已接收的对话不能在这里手动转发。"))
+		}
 		return
 	}
 	d.page = min(d.page, (len(choices)-1)/relayPageSize)

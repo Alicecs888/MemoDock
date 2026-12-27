@@ -113,31 +113,39 @@ func (m *model) listTools() {
 		}
 	}
 	f := &m.manage
+	var filters []string
+	if m.filter != "" {
+		filters = append(filters, m.platformName(m.filter))
+	}
+	if f.timeRange != "" {
+		filters = append(filters, tr(f.timeRange))
+	}
+	if f.sourceArchive != "" {
+		filters = append(filters, sourceArchiveLabel(f.sourceArchive))
+	}
+	if f.tag != "" {
+		filters = append(filters, "#"+f.tag)
+	}
 	ui.Row().FillWidth().Height(34).PadX(10).Gap(2).Items(ui.Center).Children(func() {
 		scope := tr("全部对话")
 		switch {
-		case m.query != "":
-			scope = tr("搜索结果")
 		case m.starred:
 			scope = tr("我的收藏")
-		case f.tag != "":
-			scope = "#" + f.tag
-		case m.filter != "":
-			scope = m.platformName(m.filter)
-		case f.sourceArchive != "":
-			scope = sourceArchiveLabel(f.sourceArchive)
+		case m.query != "":
+			scope = tr("搜索结果")
 		}
-		ui.Text(scope).PadLeft(5).Bold().FontSize(13).Width(0).Grow(1).Ellipsis().EllipsisTooltip(true)
+		ui.Text(scope).PadLeft(5).Bold().FontSize(14).Width(0).Grow(1).Ellipsis().EllipsisTooltip(true)
 		label := tr("筛选")
-		if f.timeRange != "" || f.tag != "" || m.filter != "" || f.sourceArchive != "" {
+		if len(filters) > 0 {
 			label = tr("已筛选")
 		}
-		filter := ui.Button(label).Icon(m.symbol("line.3.horizontal.decrease.circle")).Ghost().XSmall().Color(ui.PageTheme().MutedForeground)
-		compactTools := m.filter != "" || f.tag != "" || f.sourceArchive != "" || m.listSplit.Pos < 324 && (m.starred || m.query != "" || f.timeRange != "")
-		if compactTools {
-			filter.IconOnly().Size(26, 26).Tooltip(label)
+		reset := m.query != "" || len(filters) > 0 || m.starred
+		compactTools := reset && m.listSplit.Pos < 324
+		filter := ui.Button(label).Ghost().XSmall().PadX(5).Color(ui.PageTheme().MutedForeground)
+		if !compactTools {
+			filter.Icon(m.symbol("line.3.horizontal.decrease.circle"))
 		}
-		if f.filterOpen || label == tr("已筛选") {
+		if f.filterOpen || len(filters) > 0 {
 			filter.Background(ui.PageTheme().Selection).Color(ui.PageTheme().Info)
 		}
 		if filter.Clicked() {
@@ -146,8 +154,8 @@ func (m *model) listTools() {
 				m.loadReaderTags()
 			}
 		}
-		if m.query != "" || f.tag != "" || f.timeRange != "" || f.sourceArchive != "" || m.filter != "" || m.starred {
-			if ui.Button(tr("重置")).XSmall().Ghost().Color(ui.PageTheme().Info).Clicked() {
+		if reset {
+			if ui.Button(tr("重置")).XSmall().Ghost().PadX(5).Color(ui.PageTheme().Info).Clicked() {
 				m.query = ""
 				m.choose("", false)
 			}
@@ -156,9 +164,9 @@ func (m *model) listTools() {
 		if f.selection != nil {
 			batch = tr("完成")
 		}
-		selectRows := ui.Button(batch).Icon(m.symbol("checkmark.circle")).Ghost().XSmall().Color(ui.PageTheme().MutedForeground).Disabled(f.busy)
-		if compactTools && f.selection == nil {
-			selectRows.IconOnly().Size(26, 26).Tooltip(batch)
+		selectRows := ui.Button(batch).Ghost().XSmall().PadX(5).Color(ui.PageTheme().MutedForeground).Disabled(f.busy)
+		if !compactTools {
+			selectRows.Icon(m.symbol("checkmark.circle"))
 		}
 		if selectRows.Clicked() {
 			if f.selection == nil {
@@ -169,6 +177,9 @@ func (m *model) listTools() {
 			}
 		}
 	})
+	if len(filters) > 0 && !f.filterOpen {
+		ui.Text(strings.Join(filters, "  ·  ")).FillWidth().PadX(15).PadBottom(6).FontSize(12).Muted().Ellipsis().EllipsisTooltip(true)
+	}
 	if f.filterOpen {
 		ui.Column().FillWidth().PadX(12).PadY(6).Gap(6).Children(func() {
 			platforms := []string{""}
@@ -225,7 +236,7 @@ func (m *model) rowCheck(row summary) {
 	}
 	selected := f.selection[row.ID]
 	label := tr("选择对话：") + short(row.Title, 32)
-	if ui.Checkbox(&selected, "").Label(label).Size(18, 18).MarginX(4).HitExact().Tooltip(label).Disabled(f.busy || m.loading).Changed() {
+	if ui.Checkbox(&selected, "").Label(label).Size(18, 18).MarginX(4).HitExact().Tooltip(label).Disabled(f.busy || m.loading || m.chatView.failed).Changed() {
 		if selected {
 			f.selection[row.ID] = true
 		} else {
@@ -236,12 +247,13 @@ func (m *model) rowCheck(row summary) {
 
 func (m *model) batchTools() {
 	f := &m.manage
-	disabled := f.busy || m.loading || len(f.selection) == 0
+	unavailable := f.busy || m.loading || m.chatView.failed
+	disabled := unavailable || len(f.selection) == 0
 	ui.Column().FillWidth().PadX(11).PadY(6).Gap(6).Background(ui.PageTheme().Muted).Children(func() {
 		ui.Row().FillWidth().Gap(4).Items(ui.Center).Children(func() {
 			ui.Textf(tr("已选 %d"), len(f.selection)).Muted().FontSize(12)
 			ui.Spacer()
-			if ui.Button(tr("全选结果")).XSmall().PadX(5).Ghost().Disabled(f.busy || m.loading).Clicked() {
+			if ui.Button(tr("全选结果")).XSmall().PadX(5).Ghost().Disabled(unavailable).Clicked() {
 				for _, id := range m.chatView.ids {
 					f.selection[id] = true
 				}
@@ -252,7 +264,10 @@ func (m *model) batchTools() {
 		})
 		ui.Row().FillWidth().Gap(4).Children(func() {
 			for _, a := range []struct{ label, action string }{{tr("收藏"), "star"}, {tr("取消收藏"), "unstar"}, {tr("导出"), "export"}, {tr("删除"), "delete"}} {
-				if ui.Button(a.label).XSmall().Outline().Disabled(disabled).Clicked() {
+				if a.action == "delete" {
+					ui.Spacer()
+				}
+				if ui.Button(a.label).XSmall().PadX(5).Outline().Disabled(disabled).Clicked() {
 					m.applyBatch(a.action)
 				}
 			}
@@ -269,7 +284,7 @@ func (m *model) batchTools() {
 
 func (m *model) applyBatch(action string) {
 	f := &m.manage
-	if f.busy || len(f.selection) == 0 {
+	if f.busy || m.loading || m.chatView.failed || len(f.selection) == 0 {
 		return
 	}
 	ids := make([]string, 0, len(f.selection))

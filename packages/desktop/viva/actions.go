@@ -252,11 +252,24 @@ func (m *model) goBack() {
 			}
 			return
 		}
-		m.relayState.back()
+		m.relayBack()
 		return
 	}
-	if m.pane == "commands" && m.commandFrom != "" && m.commandFrom != "commands" {
-		m.openView(m.commandFrom, "")
+	if m.pane == "device" && m.device != nil && m.device.State != "" {
+		m.finishDeviceTransfer()
+		return
+	}
+	if m.pane == "commands" {
+		if m.relayState.device != nil || m.commandFrom == "" || m.commandFrom == "settings" || m.commandFrom == "webpair" {
+			m.pane = m.commandFrom
+			if m.pane == "settings" || m.pane == "webpair" {
+				m.adminReload()
+			}
+			m.wake.Invalidate()
+		} else {
+			m.openView(m.commandFrom, m.commandRoute)
+		}
+		m.back = m.commandBack
 		return
 	}
 	if m.back == "commands" {
@@ -276,16 +289,32 @@ func (m *model) goBack() {
 
 func (m *model) leavePane() {
 	m.clearImage()
+	if m.pairingOpen() {
+		m.clearPairingCode()
+	}
+	if m.pane == "commands" && m.relayState.device != nil {
+		m.pane = m.commandFrom
+	}
 	if m.pane == "relay" {
 		m.relayLeave()
+	} else if m.pane == "device" {
+		m.closeDevice()
 	}
 	m.pane, m.back = "", ""
 	m.wake.Invalidate()
 }
 
+// 离开上下文时释放项目数据，返回时根据原页签重新读取。
+func (m *model) returnPane() string {
+	if m.pane == "relay" && m.relayState.panel == "context" {
+		return "context"
+	}
+	return m.pane
+}
+
 // 接力与MCP证据只显示校验过版本和消息序号的原文。
 func (m *model) showLoadedMessage(d detail, seq int) {
-	from := m.pane
+	from := m.returnPane()
 	m.leavePane()
 	m.back = from
 	if m.stopRead != nil {
@@ -317,20 +346,58 @@ func (m *model) openView(view, id string) {
 	}
 	m.clearImage()
 	if view == "commands" {
-		if m.pane != "commands" {
-			m.commandFrom = m.pane
+		if m.pane == "commands" || m.back == "commands" {
+			m.goBack()
+			return
 		}
+		m.commandFrom, m.commandBack, m.commandRoute = m.returnPane(), m.back, ""
 		m.commandFocus, m.command = true, ""
+		// 快速命令暂时遮住设备面板，只有真正切换页面才撤销邀请和清除密钥。
+		if d := m.relayState.device; d != nil {
+			if m.pane == "device" {
+				m.commandRoute = d.route
+			}
+			m.pane, m.back = "commands", ""
+			m.commandSearch("")
+			m.wake.Invalidate()
+			return
+		}
+	} else if m.pane == "commands" && m.relayState.device != nil {
+		m.goBack()
+		if view == "relay" && m.pane == "relay" {
+			m.goBack()
+			return
+		}
+		if view == "device" {
+			m.openDevicePage(id)
+			return
+		}
+	}
+	if m.pairingOpen() && view != "commands" {
+		m.clearPairingCode()
 	}
 	if m.pane == "relay" && view != "relay" {
 		m.relayLeave()
+	} else if m.pane == "device" && view != "device" {
+		m.closeDevice()
 	}
-	m.back = ""
+	if m.pane != view {
+		m.back = ""
+		// 从设置里的配对和备份入口进入时，返回到原设置页签。
+		if m.pane == "settings" && (view == "webpair" || view == "device" && id != "") {
+			m.back = "settings"
+		}
+	}
+	if view == "context" {
+		view, m.relayState.panel = "relay", "context"
+	}
 	m.pane = view
 	switch view {
 	case "relay":
 		m.relayEnter()
-	case "agents", "settings", "mcp":
+	case "device":
+		m.openDevicePage(id)
+	case "agents", "settings", "mcp", "webpair":
 		m.adminEnter()
 	case "attachments":
 		m.attachSearch(false)
