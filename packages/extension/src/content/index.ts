@@ -65,9 +65,18 @@ class MemoDockContentSync {
   private lastFallbackSync: FallbackSyncTracker | null = null;
 
   public async start(): Promise<void> {
-    this.settings = await this.loadSettings();
     this.setupChromeListeners();
-    this.setupNavigationHooks();
+    const settings = await this.loadSettings();
+    // 初始读取期间可能已收到用户在弹窗里的选择，优先使用变更事件。
+    if (this.settings.autoSync === null) {
+      this.settings = settings;
+      this.activate();
+    }
+  }
+
+  private activate(): void {
+    if (typeof this.settings.autoSync !== 'boolean') return;
+    if (this.urlWatchTimer === null) this.setupNavigationHooks();
     this.evaluateCurrentUrl(window.location.href, true);
   }
 
@@ -95,10 +104,11 @@ class MemoDockContentSync {
   }
 
   private isAutoSyncActive(): boolean {
-    return this.settings.autoSync && !this.isCurrentPlatformPaused();
+    return this.settings.autoSync === true && !this.isCurrentPlatformPaused();
   }
 
   private evaluateCurrentUrl(rawUrl: string, forceInit = false): void {
+    if (this.settings.autoSync === null) return;
     const matched = findAdapterForPage(rawUrl, document);
     const adapterStateChanged = (this.adapter?.platform ?? null) !== (matched?.platform ?? null);
     if (!forceInit && rawUrl === this.lastUrl && !adapterStateChanged) return;
@@ -202,6 +212,7 @@ class MemoDockContentSync {
     window.addEventListener('hashchange', () => this.evaluateCurrentUrl(window.location.href));
 
     this.urlWatchTimer = window.setInterval(() => {
+      if (this.settings.autoSync === null) return;
       const currentHref = window.location.href;
       if (currentHref !== this.lastUrl) {
         this.evaluateCurrentUrl(currentHref);
@@ -225,6 +236,9 @@ class MemoDockContentSync {
         sendResponse: (resp: unknown) => void
       ) => {
         const handle = async (): Promise<unknown> => {
+          if (typeof this.settings.autoSync !== 'boolean') {
+            return msg.type === 'WEB_HANDOFF' ? 'wrongPage' : { supported: false, ok: false };
+          }
           switch (msg.type) {
             case 'GET_TAB_STATUS':
               return this.getTabStatus();
@@ -266,23 +280,32 @@ class MemoDockContentSync {
 
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName !== 'local') return;
-      if (changes.memodock_settings?.newValue) {
-        const wasPaused = this.isCurrentPlatformPaused();
-        const next = changes.memodock_settings.newValue as ExtensionSettings;
+      if (changes.memodock_settings) {
+        const waiting = this.settings.autoSync === null;
+        const wasActive = this.isAutoSyncActive();
+        const next = (changes.memodock_settings.newValue || {}) as ExtensionSettings;
         this.settings = {
           ...DEFAULT_EXTENSION_SETTINGS,
           ...next,
           pausedPlatforms: next.pausedPlatforms || {},
           authToken: undefined,
         };
+        if (typeof this.settings.autoSync !== 'boolean') {
+          this.settings.autoSync = null;
+          this.teardownActivePage();
+          return;
+        }
+        if (waiting) {
+          this.activate();
+          return;
+        }
         this.pill?.setVisible(this.settings.showFloatingPill);
-        const nowPaused = this.isCurrentPlatformPaused();
-        if (nowPaused) {
+        if (!this.isAutoSyncActive()) {
           if (this.debounceTimer !== null) {
             window.clearTimeout(this.debounceTimer);
             this.debounceTimer = null;
           }
-        } else if (wasPaused && this.isAutoSyncActive()) {
+        } else if (!wasActive) {
           this.scheduleSync(600);
         }
         this.refreshPillStatus();
@@ -492,6 +515,7 @@ class MemoDockContentSync {
         }
       }
 
+      if (!manual && !this.isAutoSyncActive()) return;
       const { payload, hasExplicitId, firstUserFingerprint } = extracted;
       const contentHash = this.computePayloadHash(payload);
       if (!manual && contentHash === this.lastContentHash && this.lastConvId === payload.externalId) {
@@ -510,6 +534,7 @@ class MemoDockContentSync {
 
       const resp = (await chrome.runtime.sendMessage({
         type: 'SYNC_CONVERSATION',
+        manual,
         payload,
       } as BackgroundRequest)) as SyncResponse | undefined;
 
