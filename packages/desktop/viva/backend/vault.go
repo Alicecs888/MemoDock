@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,18 +17,21 @@ import (
 )
 
 type vaultState struct {
-	mu             sync.Mutex
-	wake           chan struct{}
-	cfg            *vaultConfig
-	seen           map[string]string
-	running        bool
-	last, problem  string
-	pushed, pulled int
-	success, stage string
-	done, total    int
-	cancel         context.CancelFunc
-	interrupt      bool
-	etag, revision string
+	mu                        sync.Mutex
+	wake                      chan struct{}
+	viaCloud, pendingCloud    bool
+	pendingRoster, firstCloud bool
+	cloudSeen                 map[string]string
+	cfg                       *vaultConfig
+	seen                      map[string]string
+	running                   bool
+	last, problem             string
+	pushed, pulled            int
+	success, stage            string
+	done, total               int
+	cancel                    context.CancelFunc
+	interrupt                 bool
+	etag, revision            string
 }
 
 func (s *service) vaultPath() string {
@@ -82,6 +86,7 @@ func (s *service) restoreWithDevices(name string) (M, error) {
 	}
 	if err == nil {
 		clear(v.seen)
+		clear(v.cloudSeen)
 		v.last, v.problem, v.success = "", "", ""
 		v.etag, v.revision = "", ""
 	}
@@ -118,7 +123,10 @@ func (s *service) saveVault(cfg *vaultConfig, save func(string, []byte) error) e
 		if group == nil {
 			return errGroup
 		}
-		cfg.ID, cfg.Path = group.ID, ""
+		cfg.ID = group.ID
+		if cfg.CloudKind == "" {
+			cfg.Path = ""
+		}
 	}
 	if _, err := cfg.storage(s.Dir, group); err != nil {
 		return err
@@ -128,6 +136,7 @@ func (s *service) saveVault(cfg *vaultConfig, save func(string, []byte) error) e
 	}
 	v := &s.vault
 	v.cfg, v.seen = cfg, map[string]string{}
+	v.firstCloud = group != nil && group.Listen == "" && cfg.CloudKind != ""
 	v.run()
 	return nil
 }
@@ -153,6 +162,7 @@ func (s *service) vaultAction(ctx context.Context, req M) (M, error) {
 	v := &s.vault
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	var warning string
 	switch action {
 	case "vaultReveal":
 		if !v.groupSync(s.group.cfg) {
@@ -169,8 +179,12 @@ func (s *service) vaultAction(ctx context.Context, req M) (M, error) {
 			}
 			if v.cfg.Kind == "group" && s.group.hub != nil {
 				s.group.hub.RevokeSyncInvite()
+				s.group.stopCloudPairing()
+				s.group.stopInternet()
 			}
+			warning = s.closeStandby(s.ctx, *v.cfg, s.group.cfg)
 			v.cfg, v.seen, v.last, v.problem = nil, nil, "", ""
+			v.cloudSeen, v.viaCloud, v.pendingCloud, v.pendingRoster = nil, false, false, false
 			v.pushed, v.pulled, v.success = 0, 0, ""
 			v.etag, v.revision = "", ""
 		}
@@ -209,7 +223,11 @@ func (s *service) vaultAction(ctx context.Context, req M) (M, error) {
 	state := M{"stage": v.stage, "done": v.done, "total": v.total, "success": v.success, "interrupt": v.interrupt, "enabled": v.cfg != nil, "last": v.last, "problem": v.problem, "running": v.running, "pushed": v.pushed, "pulled": v.pulled}
 	if c := v.cfg; c != nil {
 		state["kind"], state["path"], state["user"] = c.Kind, c.Path, c.User
+		state["cloudKind"], state["viaCloud"] = c.CloudKind, v.viaCloud
 		state["pullOnly"], state["pushOnly"] = c.PullOnly, c.PushOnly
+	}
+	if warning != "" {
+		state["problem"] = warning
 	}
 	return state, nil
 }
@@ -238,6 +256,15 @@ func (s *service) vaultSchedule() {
 		}
 		v.mu.Lock()
 		cfg, seen := *v.cfg, v.seen
+		firstCloud := v.firstCloud
+		v.firstCloud = false
+		if cfg.CloudKind != "" && v.cloudSeen == nil {
+			v.cloudSeen = map[string]string{}
+		}
+		cloudSeen, force := v.cloudSeen, v.pendingCloud
+		wasCloud := v.viaCloud
+		publish := v.pendingRoster
+		v.pendingCloud, v.pendingRoster = false, false
 		etag, revision := v.etag, v.revision
 		ctx, cancel := context.WithCancel(s.ctx)
 		v.cancel, v.stage = cancel, "connect"
@@ -266,6 +293,7 @@ func (s *service) vaultSchedule() {
 				current = jsonText(row)
 			}
 		}
+		viaCloud := false
 		if err == nil {
 			store.incremental = !manual && (cfg.PullOnly || revision != "")
 			store.etag = etag
@@ -275,13 +303,57 @@ func (s *service) vaultSchedule() {
 				v.stage, v.done, v.total = stage, done, total
 				v.mu.Unlock()
 			}
-			pushed, pulled, err = store.sync(ctx, s.Store, seen)
-			if errors.Is(err, errVaultUnchanged) {
-				err = nil
+			standby := cfg.Kind == "group" && cfg.CloudKind != "" && group != nil
+			first := standby && group.Listen != "" && (force || publish)
+			runCloud := func() error {
+				cloud, e := cfg.pairStore(s.Dir)
+				if e != nil {
+					return e
+				}
+				cloud.incremental, cloud.progress = !manual, store.progress
+				active, up, down, e := cloud.syncStandby(ctx, s.Store, cloudSeen, group, force, firstCloud)
+				viaCloud = active
+				pushed += up
+				pulled += down
+				if active {
+					current = ""
+					store.skipPush = false
+				}
+				return e
 			}
+			// 网盘刚配对或刚撤销成员时先发布名单。普通轮次由成员优先直连，失败时仅对网络不可达启用备用。
+			if first {
+				err = runCloud()
+			}
+			up, down, directErr := store.sync(ctx, s.Store, seen)
+			pushed += up
+			pulled += down
+			if errors.Is(directErr, errVaultUnchanged) {
+				directErr = nil
+			}
+			if standby && !first && ctx.Err() == nil {
+				if group.Listen != "" {
+					err = runCloud()
+				} else if devicelink.IsUnreachable(directErr) {
+					directErr = runCloud()
+					if directErr == nil && !viaCloud {
+						up, down, directErr = store.sync(ctx, s.Store, seen)
+						pushed += up
+						pulled += down
+					}
+				}
+			}
+			// 直连恢复后撤回本机上轮请求，避免随后休眠时中心按旧请求重新上传。
+			if standby && group.Listen == "" && wasCloud && !viaCloud && directErr == nil && ctx.Err() == nil {
+				if s.closeStandby(ctx, cfg, group) != "" {
+					log.Print("直连已恢复，网盘中的备用同步请求未能撤回，将自动过期")
+				}
+			}
+			err = errors.Join(directErr, err)
 		}
 		cancel()
 		v.mu.Lock()
+		v.viaCloud = viaCloud
 		before := v.problem
 		v.last, v.pushed, v.pulled, v.problem, v.running = now(), pushed, pulled, "", false
 		if v.interrupt {
@@ -293,6 +365,9 @@ func (s *service) vaultSchedule() {
 		} else {
 			v.success = v.last
 			v.etag, v.revision = store.etag, current
+		}
+		if (v.pendingCloud || v.pendingRoster) && v.cfg != nil {
+			v.run()
 		}
 		alert := v.problem != "" && !v.interrupt && (manual || before != v.problem)
 		v.interrupt, v.cancel, v.stage, v.done, v.total = false, nil, "", 0, 0
