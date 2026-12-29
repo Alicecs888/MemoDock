@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -231,6 +232,19 @@ func TestDesktopLayoutBounds(t *testing.T) {
 					d.sessionReceipt = tr("已写入本机") + " · " + d.sessionTitle
 					labels := []string{tr("会话位置"), tr("已写入本机")}
 					switch target {
+					case "antigravity":
+						home := t.TempDir()
+						t.Setenv("HOME", home)
+						t.Setenv("USERPROFILE", home)
+						d.sessionPath = filepath.Join(home, "profiles", "other", "conversations", "local-id.db")
+						check(append(labels, tr("复制标题"))...)
+						for _, line := range driver.Snapshot().Texts {
+							if line.Value == tr("打开应用") || line.Value == tr("复制恢复命令") {
+								t.Fatal("自定义账号不能提供默认库的跳转")
+							}
+						}
+						d.sessionPath = filepath.Join(home, ".gemini", "antigravity", "conversations", "local-id.db")
+						labels = append(labels, tr("复制标题"), tr("打开应用"))
 					case "hermes":
 						labels = []string{tr("已写入本机"), tr("复制标题"), tr("复制恢复命令"), tr("打开会话")}
 					case "gemini_cli", "opencode", "pi", "omp":
