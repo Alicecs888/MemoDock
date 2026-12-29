@@ -241,7 +241,7 @@ func (req agentRequest) run(in io.Reader, out io.Writer) (result error) {
 		}
 		return req.writeContext(snapshot, out)
 	case "memory propose":
-		data, err = memory.projectTool(ctx, project, "propose_project_memory", input)
+		data, err = store.agentProposal(ctx, project, input)
 	case "changes":
 		data, err = memory.projectTool(ctx, project, "get_project_changes", M{"cursor": req.value})
 	case "source":
@@ -267,6 +267,20 @@ func (req agentRequest) run(in io.Reader, out io.Writer) (result error) {
 		return err
 	}
 	return write(data)
+}
+
+func (s *Store) agentProposal(ctx context.Context, project string, input M) (any, error) {
+	var data any
+	err := s.Transaction(func(tx *Store) error {
+		// 等待资料库写锁时可能已撤销授权。必须在同一连接的写事务内复核，不能重新打开资料库。
+		if err := checkAgentAccess(tx.Dir); err != nil {
+			return err
+		}
+		var err error
+		data, err = NewMemory(tx).projectTool(ctx, project, "propose_project_memory", input)
+		return err
+	})
+	return data, err
 }
 
 func (req agentRequest) writeContext(snapshot ProjectContext, out io.Writer) error {

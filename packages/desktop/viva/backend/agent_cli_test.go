@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAgentCLIAccess(t *testing.T) {
@@ -52,6 +54,60 @@ func TestAgentCLIAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(1, "status")
+
+	t.Run("revoked_during_write_wait", func(t *testing.T) {
+		s := newStoreFixture(t)
+		project := t.TempDir()
+		id := projectDialog(t, s, project, "waiting", M{"role": "user", "content": "Use SQLite"})
+		input := M{"conversationId": id, "seq": float64(0), "kind": "rule", "summary": "Use SQLite"}
+		cli, err := OpenStore(s.Dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer cli.Close()
+		for _, strict := range []bool{false, true} {
+			if err := (CLIInstallation{Executable: filepath.Join(s.Dir, "MemoDock")}).Save(s.Dir); err != nil {
+				t.Fatal(err)
+			}
+			if err := checkAgentAccess(s.Dir); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			err = s.Transaction(func(tx *Store) error {
+				go func() {
+					_, err := cli.agentProposal(t.Context(), project, input)
+					done <- err
+				}()
+				// 当前连接持有写锁，另一连接拿到互斥锁后只能等待。此时再关闭CLI或要求严格配对。
+				deadline := time.Now().Add(5 * time.Second)
+				for cli.conn.mu.TryLock() {
+					cli.conn.mu.Unlock()
+					if time.Now().After(deadline) {
+						t.Fatal("提案未进入写入等待")
+					}
+					runtime.Gosched()
+				}
+				if strict {
+					_, err := tx.SaveConfig(M{"requirePairingToken": true})
+					return err
+				}
+				return (CLIInstallation{}).Save(s.Dir)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "Enable CLI"
+			if strict {
+				want = "MEMODOCK_TOKEN"
+			}
+			if err = <-done; err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatal("写锁等待期间撤权未生效", err)
+			}
+			if row, err := s.One("SELECT 1 FROM relay_proposals LIMIT 1"); err != nil || row != nil {
+				t.Fatal("撤权后仍写入了提案", row, err)
+			}
+		}
+	})
 }
 
 func TestAgentCLI(t *testing.T) {
