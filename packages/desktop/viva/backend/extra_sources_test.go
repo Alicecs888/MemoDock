@@ -300,6 +300,17 @@ func TestClaudeExtraTargetRootImport(t *testing.T) {
 	if err != nil || again["id"] != a["id"] || again["existing"] != true {
 		t.Fatalf("切换终端账号后未复用原会话: %#v %v", again, err)
 	}
+	opts["targetRoot"] = projB
+	if _, err := s.SaveConfig(M{"extraSourceDirs": M{"claude_code": []string{projA}}}); err != nil {
+		t.Fatal(err)
+	}
+	targets, issues, targetRoots := sessionTargetsFor(s.Config(), s.Dir, str(opts["cwd"]), map[string]string{"claude_code": projB})
+	if targets["claude_code"] || issues["claude_code"] == "" || !slices.Contains(targetRoots["claude_code"], projA) {
+		t.Fatal("原账号移除后应提示重新选择，不能切换到其他账号")
+	}
+	if _, err := s.importSession(t.Context(), opts); err == nil {
+		t.Fatal("拒绝使用已移除的会话库")
+	}
 }
 
 func TestSessionTargetAccounts(t *testing.T) {

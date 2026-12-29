@@ -101,7 +101,12 @@ func sessionTargetsFor(cfg M, dataDir, cwd string, selected map[string]string) (
 			}
 			targetRoots[target] = options
 			root = options[0]
-			if want := selected[target]; slices.Contains(options, want) {
+			if want := selected[target]; want != "" {
+				if !slices.Contains(options, want) {
+					available[target] = false
+					reasons[target] = errSessionLayout.Error()
+					continue
+				}
 				root = want
 			}
 		}

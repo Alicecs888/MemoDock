@@ -515,6 +515,8 @@ var englishText = map[string]string{
 	"选择额外来源目录": "Choose an additional source folder",
 	"额外来源目录已更新": "Additional source folders updated",
 	"目标会话库": "Target store",
+	"请重新选择会话库": "Choose a store again",
+	"原会话库不可用，请重新选择会话库或连接原目录后重新检查。": "The previous chat store is unavailable. Select a store or reconnect the previous folder and check again.",
 	"额外来源目录不得与记忆坞资料目录重叠": "Additional sources cannot overlap the MemoDock data folder.",
 	"请在本机选择有效的额外来源目录": "Choose a valid local source folder.",
 	"每个来源最多添加20个目录": "Add up to 20 folders per source.",
