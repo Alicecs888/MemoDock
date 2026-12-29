@@ -58,7 +58,7 @@ jobs:
         run: |
           go mod verify
           go build -o "$RUNNER_TEMP/memodock-web" ./cmd/memodock-web
-          go test -count=1 -run '^(TestWork.*|TestLocation.*|TestProjectGapLifecycle|TestProjectCLI|TestSingleOwnerAndReadablePID)$' ./backend ./internal/filelock
+          go test -v -count=1 ./backend ./internal/filelock ./internal/devicelink ./cmd/memodock ./cmd/memodock-web
           export MEMODOCK_DATA_DIR="$RUNNER_TEMP/workspace-db"
           mkdir "$RUNNER_TEMP/atlas"
           echo 'Atlas uses blue routes.' > "$RUNNER_TEMP/atlas/map.md"
@@ -298,6 +298,8 @@ jobs:
           ./tests-bin/update.test.exe '-test.v' '-test.run' '^(TestFeed.*|TestUpgrade.*)$'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $cases = @(
+            'TestWindowsCLIPathChange', 'TestWindowsCLILauncher', 'TestConversationBrand',
+            'TestWindowsClaudeResumeEnvironment',
             'TestWorkspaceControls',
             'TestWorkspaceNavigation', 'TestContextEvidenceReturn', 'TestContextEditorEvidenceReturn', 'TestReaderNavigationLabels', 'TestDevicePage', 'TestOneClickDeviceSync', 'TestNativeAdminViews', 'TestRelayNavigationAndCancel', 'TestRelayProjectSwitchIgnoresEarlierResults',
             'TestDevicePanel', 'TestSidebarDisclosure', 'TestProjectContextPanel', 'TestEditedDraftPrivacy', 'TestBlankMessageActions', 'TestUpdateOfferRefresh',
@@ -338,6 +340,16 @@ jobs:
           $test = Resolve-Path ./tests-bin/backend.test.exe
           Set-Location packages/desktop/viva/backend
           $cases = @(
+            'TestProjectEvidenceAfterRedaction', 'TestAgentCLIAccess', 'TestAgentCLI', 'TestAgentCLIVisibleResults',
+            'TestAgentCLIMove', 'TestCollectRootsForExtraSources', 'TestValidateExtraSourceDirs',
+            'TestExtraSourceDirsSaveMergeAndClear', 'TestAntigravityExtraSourceAndMedia',
+            'TestClaudeDuplicateGroupingUsesParsedSessionID', 'TestClaudeDuplicatePromotionAndParseFailure',
+            'TestAntigravityCLIImportAndTargetRoot', 'TestClaudeExtraTargetRootImport', 'TestSessionTargetAccounts',
+            'TestExtraSourceCopyHistory', 'TestExtraSourceMoveBoundary', 'TestExtraSourceRetainsDetails',
+            'TestAlmaManualRoute', 'TestAlmaReimportHistory', 'TestAlmaMixedAndForeignRows', 'TestAlmaOriginConflict',
+            'TestAlmaPrefixCustomUpdate', 'TestAlmaMixedClaudeOrder', 'TestAlmaLinkMigratedZIP', 'TestAlmaLegacyOrigin',
+            'TestImportAlma', 'TestImportAlmaBackup', 'TestAlmaLegacyGenericLink', 'TestAlmaPrefixCustomZIPAppend',
+            'TestAlmaZIPIdentityCollision',
             'TestLocationFailedCopyPreservesSource', 'TestLocationMoveAndRestore', 'TestLocationRefusesConflictingMove',
             'TestProjectGapLifecycle', 'TestWindowsDataDriveMove', 'TestWorkCommands',
             'TestWorkDocumentsAndAttachmentScope', 'TestWorkExtractionReview', 'TestWorkGraphAndSearchMap',

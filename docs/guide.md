@@ -17,23 +17,23 @@ Use **Quick actions** at the top of the sidebar to find a chat or command. Below
 
 Open the [latest release](https://github.com/Evvvvvvvan/MemoDock/releases/latest) and choose one file for your system. You don’t need a GitHub account. The table on a development branch can list an upcoming version before the files are available.
 
-**Coming from 0.0.1?** It has no update button. [Back up your archive](#backup-and-restore), save your drafts elsewhere and quit the old app. Use the downloads below to install 0.0.29 once. For future releases, [update from settings](#update-memodock).
+**Coming from 0.0.1?** It has no update button. [Back up your archive](#backup-and-restore), save your drafts elsewhere and quit the old app. Use the downloads below to install 0.0.30 once. For future releases, [update from settings](#update-memodock).
 
 | System | Run without an installer | Other downloads |
 | --- | --- | --- |
-| macOS 14+ on Apple silicon | [Mac app ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-arm64.zip) | [DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-arm64.dmg) |
-| macOS 14+ on Intel (x86_64) | [Mac app ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-x64.zip) | [DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-x64.dmg) |
-| Windows x64 | [Standalone EXE](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64.exe) | [Per-user installer](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64-setup.exe) · [Portable ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64.zip) |
+| macOS 14+ on Apple silicon | [Mac app ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-arm64.zip) | [DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-arm64.dmg) |
+| macOS 14+ on Intel (x86_64) | [Mac app ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-x64.zip) | [DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-x64.dmg) |
+| Windows x64 | [Standalone EXE](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-windows-x64.exe) | [Per-user installer](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-windows-x64-setup.exe) · [Portable ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-windows-x64.zip) |
 
 **Which Mac download?** Open the Apple menu → **About This Mac**. If **Chip** shows an Apple M-series chip, choose `arm64`. If **Processor** shows Intel, choose `x64`. In-app updates use the same architecture as your installed app.
 
 Skip GitHub’s **Source code** archives. They contain source files for developers.
 
-**Check the download before opening it.** Run the command in the download folder. Substitute the exact filename you downloaded. Compare the result with the matching line in [SHA256SUMS.txt](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/SHA256SUMS.txt), ignoring capitalization. If the values differ, stop and download it again.
+**Check the download before opening it.** Run the command in the download folder. Substitute the exact filename you downloaded. Compare the result with the matching line in [SHA256SUMS.txt](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/SHA256SUMS.txt), ignoring capitalization. If the values differ, stop and download it again.
 
-- Mac Terminal (Apple silicon) — `shasum -a 256 MemoDock-0.0.29-macos-arm64.zip`
-- Mac Terminal (Intel) — `shasum -a 256 MemoDock-0.0.29-macos-x64.zip`
-- Windows PowerShell — `(Get-FileHash -Algorithm SHA256 -Path MemoDock-0.0.29-windows-x64.exe).Hash`
+- Mac Terminal (Apple silicon) — `shasum -a 256 MemoDock-0.0.30-macos-arm64.zip`
+- Mac Terminal (Intel) — `shasum -a 256 MemoDock-0.0.30-macos-x64.zip`
+- Windows PowerShell — `(Get-FileHash -Algorithm SHA256 -Path MemoDock-0.0.30-windows-x64.exe).Hash`
 
 The Mac app has an ad hoc signature and no Apple notarization. The Windows executables are unsigned. Your system may block the first launch, even if the checksum matches. Leave its protections enabled.
 
@@ -47,7 +47,7 @@ If macOS only warns that it cannot verify the developer, check the source and SH
 
 On first launch MemoDock reads supported local histories automatically. To try the sample without collecting personal chats, use a separate OS account with no personal histories. Changing the archive location alone still leaves the source folders in scope.
 
-Check **Settings &amp; data → General** for `0.0.29` and open a familiar chat. If you still see the old version, quit it and check where your shortcut points.
+Check **Settings &amp; data → General** for `0.0.30` and open a familiar chat. If you still see the old version, quit it and check where your shortcut points.
 
 Under **Settings &amp; data → General**, you can change the appearance and language or turn on **Launch at login**. The app follows your system language by default. Select English or Simplified Chinese and restart MemoDock to override it. If the executable moved, check the path in any [Stdio client configuration](mcp.md).
 
@@ -138,6 +138,8 @@ Under **Import &amp; sync → Local sync**, select a tool name to inspect its pa
 
 Grok Bot accepts `id`, `title`, `messages[{role,content}]` or `conversationId`, `responses[{sender,message}]`. A missing conversation may still be in a file the source is writing. Check the source details and retry after the file closes.
 
+**Multiple accounts**　Expand Claude Code or Antigravity and add a folder for the other account. Select only trusted folders. Keep the source and the MemoDock data folder outside one another. Removing a source stops collection from that path and keeps chats already saved. When importing a chat into either client, check the destination account and path first. For a custom Antigravity folder, switch to that account and look up the chat by title.
+
 ### Trae CN
 
 - **Older chats.** Export Markdown from Trae CN, then select **Import &amp; sync → Files → Trae CN Markdown…**. Check the speakers before confirming. If no speaker labels are recognized, the text stays together as one message. Dropping Markdown on the generic import area saves a document.
@@ -163,14 +165,17 @@ The conversation JSON in one ZIP can total up to 4 GiB uncompressed. Each chat, 
 | Claude | Export ZIP or JSON with messages, available attachments and separate `thinking` blocks. |
 | DeepSeek | ZIP or JSON. The importer follows the active branch and separates `THINK` from `RESPONSE`. |
 | Gemini | Google Takeout activity in JSON or a ZIP containing it. The importer recognizes English and Chinese activity prefixes. |
+| Alma | A thread JSON, an array of threads or a backup ZIP containing one `threads.json`. Choose **Auto-detect** or **Alma**. Only user and assistant text is imported. Tool calls, reasoning and attachments are excluded. |
 | MemoDock | Conversation ZIP or JSON. Restore a database snapshot under **Settings &amp; data → Data &amp; backup**. |
 | Local notes | One UTF-8 `.md` or `.txt` file up to 2 MiB. Identical text is skipped. Link it to a project after import. |
+
+**Continue importing an Alma chat**　If you already imported the chat in a generic format or restored a MemoDock conversation ZIP, select **Alma: link**, provide a trusted original Alma export and confirm. Only plain-text histories matching the start of the export can be linked. Attachments, reasoning or conflicting IDs prevent linking. To move a chat between archives, use a MemoDock conversation ZIP. Plain MemoDock JSON does not verify its origin. Use **Auto-detect** for later imports. For mixed arrays, auto-detection imports Alma first and reports skipped entries. Import other formats separately.
 
 ## Browser extension
 
 **Several Gemini chats have the same title?** Update the desktop to 0.0.21 or later first, then update the extension to 1.2.7 or later. Refresh any open Gemini tabs. Open each affected chat, wait for its title and messages to load, then sync. The extension matches the current chat link. MemoDock corrects an old name only when it matches the last title the extension successfully synced. Desktop renames stay in place. If you changed browsers or cleared the extension cache, you can rename the chat manually on the desktop.
 
-Download the [browser extension ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-browser-extension.zip) and extract it to a permanent folder. Use Chrome or Edge 116 or later. The extension follows the browser language and provides English and Simplified Chinese labels. Your messages and exports keep their original language.
+Download the [browser extension ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-browser-extension.zip) and extract it to a permanent folder. Use Chrome or Edge 116 or later. The extension follows the browser language and provides English and Simplified Chinese labels. Your messages and exports keep their original language.
 
 To build the extension from source instead, run the following commands from the repository root with Node.js 24.
 
@@ -383,6 +388,8 @@ In MemoDock 0.0.23 and later, use **Context → Folders** to link multiple folde
 Open **Context → Loaded** to check what the next agent can load. MemoDock extracts short facts and preferences locally and labels historical background and assistant reports for verification. Follow a source or choose **Hide**. Turning off extraction keeps confirmed memory. Personal preferences require a choice at both ends.
 
 Choose **Project Stdio** under **Settings &amp; data → MCP clients → Clients** and start the client in the project root. Reconnect on project switches. To grant access to a fixed project, enable **Strict pairing** under **Settings &amp; data → Pairing &amp; security** and create a key under **Project handoff → Context → Connect an agent**. See [Project context](project-context.md) for Pi, oh-my-pi and Codex CLI examples, the exchange file format and the SDK.
+
+**Start in a terminal**　Enable the [CLI](agent-cli.md) in Settings &amp; data → Pairing &amp; security. Run `memodock status` from the project folder to check access and `memodock session list` to list chats. Memory proposals still need desktop review. Existing `--project` commands remain available.
 
 ### Retrieve a decision later
 

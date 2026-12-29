@@ -133,6 +133,33 @@ def verify_snapshot(data, existing):
         require(sha(files / "attachments" / Path(path).name) == digest, "Missing or damaged attachment backup")
 
 
+def verify_upgraded_cli(home, data, exe, env):
+    # 旧版助手只替换主程序。使用升级目录里的入口，不能借用解压的新包。
+    project = home / "CLI project"
+    project.mkdir()
+    command = [exe, "--agent-cli"]
+    if not WINDOWS_HOST:
+        link = home / "memodock"
+        link.symlink_to(exe)
+        command = [link]
+    version = subprocess.check_output([*command, "version"], cwd=project, env=env, timeout=15)
+    require(json.loads(version)["data"]["version"] == VERSION, "Upgrade left a stale CLI")
+    denied = subprocess.run([*command, "status"], cwd=project, env=env, capture_output=True, timeout=15)
+    require(denied.returncode == 1 and not denied.stdout and b"Enable CLI" in denied.stderr,
+            "Upgrade enabled CLI access without consent")
+    # 仅在隔离样本中设置启用状态，不触碰系统PATH或用户的命令行入口。
+    marker = data / "agent-cli-enabled"
+    with marker.open("x", encoding="utf-8") as stream:
+        json.dump({"executable": str(exe)}, stream)
+    try:
+        status = subprocess.check_output([*command, "status"], cwd=project, env=env, timeout=15)
+        result = json.loads(status)["data"]
+        require(result["version"] == VERSION and result["readable"], "Upgraded CLI cannot read the test archive")
+    finally:
+        marker.unlink()
+    print(f"Upgraded CLI OK, {VERSION}, disabled by default and readable after opt-in")
+
+
 def exercise(home, old, package, previous, *, legacy_bundle=False, new_helper=False):
     exe = unpack(old, home)
     if legacy_bundle:
@@ -221,6 +248,7 @@ def exercise(home, old, package, previous, *, legacy_bundle=False, new_helper=Fa
                 while not layout.exists() or json.loads(layout.read_text(encoding="utf-8")).get("lastVersion") != VERSION:
                     require(time.monotonic() < deadline, "Desktop did not record the successful upgrade")
                     time.sleep(0.1)
+                verify_upgraded_cli(home, data, exe, env)
                 print(f"Changelog startup marker OK, {VERSION}")
                 print(f"Upgrade OK, {previous} to {VERSION}, settings and Atlas retained")
         finally:

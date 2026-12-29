@@ -1,3 +1,39 @@
+## MemoDock 0.0.30
+
+**[Mac (Apple silicon) ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-arm64.zip) · [Mac (Intel) ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-x64.zip) · [Windows EXE](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-windows-x64.exe)** · [Mac (Apple silicon) DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-arm64.dmg) · [Mac (Intel) DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-x64.dmg) · [Windows installer / 安装包](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-windows-x64-setup.exe) · [Windows ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-windows-x64.zip) · [Chrome / Edge 1.2.10](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-browser-extension.zip) · [SHA256SUMS.txt](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/SHA256SUMS.txt)
+
+### 中文 · 按账号整理对话，让新会话接着做
+
+#### ✨ 新增功能
+
+- **收录多个账号的对话** 在「导入与同步 → 本地同步」展开Claude Code或Antigravity，添加其他账号的来源目录。导入会话时可以选择目标会话库，写入前请核对账号和路径。
+- **导入Alma对话** 把单条对话、多条对话的JSON或含threads.json的备份ZIP拖进「文件导入」。只收录用户和助手的文字，工具调用、思考过程和附件不导入。
+- **从终端找回项目记录** 在「数据与设置 → 配对与安全」启用命令行工具。可以按来源搜索、翻看同一会话的消息，或提交一条记忆供审核。默认关闭。
+
+#### 🎨 体验优化
+
+- **接着导入旧对话** 以前通过通用格式导入或从记忆坞对话ZIP恢复的纯文本Alma对话，可以选择「Alma 关联」并提供原始导出。核对已有消息后再追加，保留已有标题和收藏。
+
+#### 🐛 问题修复
+
+- **保留更完整的历史** 多个来源有同一段对话时，切换来源不会用较短的旧副本截掉已保存的消息。普通同步仍尊重本机删除记录。
+
+### English · Keep chats from multiple accounts and pick up a project in the terminal
+
+#### ✨ New Features
+
+- **Add more accounts** Open Claude Code or Antigravity under Import & sync → Local sync and add a source folder. When importing a chat into a client, check the destination account and folder before writing.
+- **Import Alma chats** Drop a thread JSON file, an array of threads or a backup ZIP containing threads.json into Files. MemoDock imports user and assistant text only. Tool calls, reasoning and attachments are excluded.
+- **Look up project history in the terminal** Enable the CLI under Settings & data → Pairing & security. Filter by source, page through a chat or propose a memory for review. The CLI is off by default.
+
+#### 🎨 Improvements
+
+- **Continue an earlier import** For plain-text Alma chats imported in an earlier version or restored from a MemoDock conversation ZIP, choose Alma: link and provide the original export. MemoDock checks the existing messages before appending and keeps your title and star.
+
+#### 🐛 Bug Fixes
+
+- **Keep the fuller history** Switching between sources for the same chat no longer replaces a longer history with a shorter copy. Regular sync respects local deletions.
+
 ## MemoDock 0.0.29
 
 **[Mac (Apple silicon) ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-arm64.zip) · [Mac (Intel) ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-x64.zip) · [Windows EXE](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64.exe)** · [Mac (Apple silicon) DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-arm64.dmg) · [Mac (Intel) DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-x64.dmg) · [Windows installer / 安装包](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64-setup.exe) · [Windows ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64.zip) · [Chrome / Edge 1.2.10](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-browser-extension.zip) · [SHA256SUMS.txt](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/SHA256SUMS.txt)
