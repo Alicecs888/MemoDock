@@ -78,7 +78,6 @@ const IMAGE_CDN_HOST_PERMISSIONS = [
 const HOST_PERMISSIONS = Array.from(
   new Set([
     'http://127.0.0.1/*',
-    'http://localhost/*',
     ...CONTENT_MATCH_PATTERNS,
     ...IMAGE_CDN_HOST_PERMISSIONS,
   ])
@@ -90,7 +89,8 @@ function createManifest() {
     default_locale: 'zh_CN',
     name: '__MSG_extensionName__',
     short_name: 'MemoDock',
-    version: '1.2.9',
+    version: '1.2.10',
+    homepage_url: 'https://memodockai.com/browser/',
     description: '__MSG_extensionDescription__',
     minimum_chrome_version: '116',
     icons: {
@@ -116,7 +116,7 @@ function createManifest() {
       service_worker: 'background.js',
       type: 'module',
     },
-    permissions: ['storage', 'alarms', 'sidePanel', 'contextMenus', 'tabs'],
+    permissions: ['storage', 'alarms', 'sidePanel', 'contextMenus'],
     host_permissions: HOST_PERMISSIONS,
     content_scripts: [
       {

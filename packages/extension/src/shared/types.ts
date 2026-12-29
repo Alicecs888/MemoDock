@@ -225,7 +225,8 @@ export type SyncVisualState = 'idle' | 'syncing' | 'synced' | 'cached' | 'paused
 
 export interface ExtensionSettings {
   port: number;
-  autoSync: boolean;
+  // 首次设置前保持未选择，关闭自动保存后仍可按需手动保存。
+  autoSync: boolean | null;
   showFloatingPill: boolean;
   theme: 'system' | 'light' | 'dark';
   pausedPlatforms: Record<string, boolean>;
@@ -234,7 +235,7 @@ export interface ExtensionSettings {
 
 export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
   port: 43127,
-  autoSync: true,
+  autoSync: null,
   showFloatingPill: true,
   theme: 'system',
   pausedPlatforms: {},
@@ -332,7 +333,7 @@ export interface CurrentTabStatus {
 }
 
 export type BackgroundRequest =
-  | { type: 'SYNC_CONVERSATION'; payload: UpsertConversationInput }
+  | { type: 'SYNC_CONVERSATION'; payload: UpsertConversationInput; manual: boolean }
   | { type: 'FETCH_IMAGE_DATA_URL'; url: string }
   | { type: 'FETCH_ATTACHMENT_DATA_URL'; id: string }
   | { type: 'HEALTH_CHECK'; portOverride?: number }

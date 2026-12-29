@@ -63,6 +63,13 @@ const ICON_BACK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" s
 
 document.documentElement.lang = ui('documentLang');
 document.title = ui('extensionTitle');
+const website = document.documentElement.lang === 'en' ? 'https://memodockai.com/en/' : 'https://memodockai.com/';
+const helpLinks = `
+  <div class="md-help">
+    <a href="${website}downloads/" target="_blank" rel="noopener noreferrer">${ui('getDesktop')}</a>
+    <a href="${website}browser/" target="_blank" rel="noopener noreferrer">${ui('setupGuide')}</a>
+    <a href="${website}privacy/#extension" target="_blank" rel="noopener noreferrer">${ui('privacyLink')}</a>
+  </div>`;
 const isPopupMode = document.documentElement.getAttribute('data-mode') === 'popup';
 
 interface PanelState {
@@ -209,6 +216,60 @@ async function insertPromptOrFallbackCopy(prompt: string): Promise<'inserted' | 
   return 'failed';
 }
 
+async function startPanel(): Promise<void> {
+  const app = document.getElementById('app');
+  if (!app) return;
+  const settings = await sendBg<ExtensionSettings>({ type: 'GET_SETTINGS' }).catch(() => null);
+  if (!settings || !('autoSync' in settings)) {
+    app.innerHTML = `<main class="md-choice"><p role="alert">${ui('settingsUnavailable')}</p>
+      <button type="button" class="md-btn">${ui('retry')}</button></main>`;
+    app.querySelector('button')?.addEventListener('click', () => void startPanel(), { once: true });
+    return;
+  }
+  if (typeof settings.autoSync === 'boolean') {
+    renderShell();
+    await refreshAll(settings);
+    return;
+  }
+
+  // 用户选择之前不启动搜索、配对和网页正文读取。
+  app.innerHTML = `
+    <main class="md-choice">
+      <div class="md-brand">${BRAND_LOGO_SVG}<span class="md-brand-name">MemoDock</span></div>
+      <h1>${ui('saveChoice')}</h1>
+      <p>${ui('saveScope')}</p>
+      <p>${ui('saveLocation')}</p>
+      <p>${ui('saveControl')}</p>
+      <button type="button" class="md-btn" data-save="auto">${ui('chooseAuto')}</button>
+      <button type="button" class="md-btn" data-save="manual">${ui('chooseManual')}</button>
+      ${helpLinks}
+      <div role="alert"></div>
+    </main>`;
+  const buttons = app.querySelectorAll<HTMLButtonElement>('[data-save]');
+  // 弹窗与侧栏可同时打开，另一处选完后直接显示归档。
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const saved = changes.memodock_settings?.newValue as ExtensionSettings | undefined;
+    if (area !== 'local' || typeof saved?.autoSync !== 'boolean') return;
+    if (app.querySelector('[data-save]')) {
+      renderShell();
+      void refreshAll();
+    }
+  });
+  buttons.forEach((button) => button.addEventListener('click', async () => {
+    const autoSync = button.dataset.save === 'auto';
+    buttons.forEach((item) => { item.disabled = true; });
+    const saved = await sendBg<ExtensionSettings>({ type: 'UPDATE_SETTINGS', patch: { autoSync } }).catch(() => null);
+    if (!button.isConnected) return;
+    if (saved?.autoSync !== autoSync) {
+      app.querySelector('[role="alert"]')!.textContent = ui('saveChoiceError');
+      buttons.forEach((item) => { item.disabled = false; });
+      return;
+    }
+    renderShell();
+    await refreshAll(saved);
+  }));
+}
+
 function renderShell(): void {
   const app = document.getElementById('app');
   if (!app) return;
@@ -236,6 +297,7 @@ function renderShell(): void {
     </header>
 
     <section id="settings-drawer" class="md-settings hidden">
+      ${helpLinks}
       <div class="md-settings-row">
         <strong>${ui('extensionSettings')}</strong>
         <button type="button" id="btn-close-settings" class="md-btn md-btn-sm">${ui('closeSettings')}</button>
@@ -262,7 +324,7 @@ function renderShell(): void {
           <div class="md-settings-label">${ui('autoSync')}</div>
           <div class="md-settings-desc">${ui('autoSyncHelp')}</div>
         </div>
-        <input id="toggle-autosync" class="md-switch" type="checkbox" checked />
+        <input id="toggle-autosync" class="md-switch" type="checkbox" />
       </div>
       <div id="current-site-pause-row" class="md-settings-row" style="display:none;">
         <div>
@@ -334,6 +396,7 @@ function renderShell(): void {
         <div class="md-pairing-head">
           <span class="md-pairing-title">${ui('pairTitle')}</span>
           <span class="md-pairing-desc">${ui('pairDescription')}</span>
+          ${helpLinks}
         </div>
         <div class="md-pairing-form">
           <input id="input-pair-code" class="md-pair-input" type="text" inputmode="numeric" aria-label="${ui('pairAria')}" placeholder="${ui('pairPlaceholder')}" autocomplete="off" />
@@ -342,7 +405,7 @@ function renderShell(): void {
       </div>
 
       <div id="offline-banner" class="md-offline-banner hidden">
-        <span id="offline-text">${ui('offlineNotice')}</span>
+        <div><span id="offline-text">${ui('offlineNotice')}</span>${helpLinks}</div>
         <button id="btn-retry-conn" class="md-btn md-btn-sm">${ui('retry')}</button>
       </div>
 
@@ -440,7 +503,7 @@ function updateHeaderAndSettings(): void {
   if (portInput && document.activeElement !== portInput) {
     portInput.value = String(state.settings.port);
   }
-  if (toggleAuto) toggleAuto.checked = state.settings.autoSync;
+  if (toggleAuto) toggleAuto.checked = state.settings.autoSync === true;
   if (togglePill) togglePill.checked = state.settings.showFloatingPill;
 
   // Per-platform pause switch for current active AI tab
@@ -989,10 +1052,10 @@ async function runSearch(): Promise<void> {
   renderResults();
 }
 
-async function refreshAll(): Promise<void> {
+async function refreshAll(initial?: ExtensionSettings): Promise<void> {
   const revision = ++refreshRevision;
   const [settings, health, tabStatus] = await Promise.all([
-    sendBg<ExtensionSettings>({ type: 'GET_SETTINGS' }).catch(() => ({
+    initial ?? sendBg<ExtensionSettings>({ type: 'GET_SETTINGS' }).catch(() => ({
       ...DEFAULT_EXTENSION_SETTINGS,
       pausedPlatforms: {},
     })),
@@ -1579,5 +1642,4 @@ function bindShellEvents(): void {
   });
 }
 
-renderShell();
-void refreshAll();
+void startPanel();

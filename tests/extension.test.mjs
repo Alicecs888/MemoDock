@@ -81,13 +81,28 @@ describe('Browser Extension Manifest, Build Artifacts & DOM-to-Markdown Suite', 
     startBackground();
     const sender = { id: 'test', url: chrome.runtime.getURL('panel.html') };
     const send = (input) => new Promise((resolve) => listener(input, sender, resolve));
-    const sync = (externalId, content = '初稿') => send({
-      type: 'SYNC_CONVERSATION',
+    const sync = (externalId, content = '初稿', manual = false) => send({
+      type: 'SYNC_CONVERSATION', manual,
       payload: {
         platform: 'chatgpt', externalId, title: '样本', tags: ['离线资料'],
         messages: [{ role: 'user', content, attachments: [{ filename: externalId + '.txt' }] }],
       },
     });
+    // 首次选择只接受扩展自己的界面，网页不能代替用户授权。
+    const choice = (autoSync) => ({ type: 'UPDATE_SETTINGS', patch: { autoSync } });
+    const page = { id: 'test', url: 'https://chatgpt.com/' };
+    const rejectedChoice = await new Promise((resolve) => listener(choice(true), page, resolve));
+    assert.equal(rejectedChoice.autoSync, null);
+    assert.equal((await sync('before-choice')).ok, false);
+    assert.equal((await sync('before-choice', '未确认', true)).ok, false);
+    assert.equal(state.memodock_pending_queue, undefined);
+    assert.equal(state.memodock_local_snapshots, undefined);
+    assert.equal((await send(choice(false))).autoSync, false);
+    startBackground();
+    assert.equal((await send({ type: 'GET_SETTINGS' })).autoSync, false);
+    assert.equal((await sync('manual-only')).ok, false);
+    assert.equal((await sync('map', '初稿', true)).status, 'cached');
+    assert.equal((await send(choice(true))).autoSync, true);
     const ids = ['map', 'design', 'route', 'atlas', 'tiles', 'plan'];
     const responses = await Promise.all(ids.map((id) => sync(id)));
     assert.ok(responses.every((r) => r.status === 'cached'));
@@ -361,6 +376,11 @@ describe('Browser Extension Manifest, Build Artifacts & DOM-to-Markdown Suite', 
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
     assert.equal(manifest.manifest_version, 3);
     assert.ok(manifest.name && manifest.version);
+    assert.equal(manifest.homepage_url, 'https://memodockai.com/browser/');
+    assert.ok(!manifest.permissions.includes('tabs'));
+    for (const site of ['http://127.0.0.1/*', ...manifest.content_scripts[0].matches]) {
+      assert.ok(manifest.host_permissions.includes(site), site);
+    }
 
     // Check icons exist and have exact PNG dimensions
     for (const size of ['16', '32', '48', '128']) {
@@ -396,7 +416,7 @@ describe('Browser Extension Manifest, Build Artifacts & DOM-to-Markdown Suite', 
       assert.ok(!forbiddenWildcards.has(hp), `forbidden overly broad host_permission: ${hp}`);
     }
     assert.ok(manifest.host_permissions.includes('http://127.0.0.1/*'), 'missing loopback 127.0.0.1 permission');
-    assert.ok(manifest.host_permissions.includes('http://localhost/*'), 'missing loopback localhost permission');
+    assert.ok(!manifest.host_permissions.includes('http://localhost/*'), 'use the explicit loopback address only');
 
     // Verify known image CDN host permissions are present for cross-origin image hydration
     for (const cdn of [

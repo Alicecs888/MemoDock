@@ -49,6 +49,7 @@ export async function getSettings(): Promise<ExtensionSettings> {
   return {
     ...DEFAULT_EXTENSION_SETTINGS,
     ...stored,
+    autoSync: typeof stored.autoSync === 'boolean' ? stored.autoSync : null,
     port: normalizePort(stored.port ?? DEFAULT_EXTENSION_SETTINGS.port),
     pausedPlatforms: normalizePausedPlatforms(stored.pausedPlatforms),
     authToken,
@@ -70,7 +71,7 @@ export async function updateSettings(patch: Partial<ExtensionSettings>): Promise
 
   const nextPublic: Omit<ExtensionSettings, 'authToken'> = {
     port: patch.port !== undefined ? normalizePort(patch.port) : current.port,
-    autoSync: patch.autoSync !== undefined ? Boolean(patch.autoSync) : current.autoSync,
+    autoSync: typeof patch.autoSync === 'boolean' ? patch.autoSync : current.autoSync,
     showFloatingPill:
       patch.showFloatingPill !== undefined
         ? Boolean(patch.showFloatingPill)

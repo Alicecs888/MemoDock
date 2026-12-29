@@ -1550,8 +1550,15 @@ chrome.runtime.onMessage.addListener(
       (sender.url === chrome.runtime.getURL('panel.html') || sender.url === chrome.runtime.getURL('popup.html'));
     const handle = async (): Promise<unknown> => {
       switch (message.type) {
-        case 'SYNC_CONVERSATION':
+        case 'SYNC_CONVERSATION': {
+          // 网页脚本可能还持有上一次的设置，写入前按当前选择再判断。
+          const settings = await getSettings();
+          if (settings.autoSync === null || (message.manual !== true &&
+              (!settings.autoSync || settings.pausedPlatforms[message.payload?.platform]))) {
+            return { ok: false, status: 'error', pendingCount: 0, desktopOnline: false, error: ui('autoPaused') };
+          }
           return handleSyncConversation(message.payload);
+        }
 
         case 'FETCH_IMAGE_DATA_URL':
           return fetchImageAsDataUrl(message.url);
@@ -1614,7 +1621,6 @@ chrome.runtime.onMessage.addListener(
           // Content scripts from web pages cannot mutate authToken or desktop port
           const safePatch = !isPanel
             ? {
-                ...(message.patch.autoSync !== undefined ? { autoSync: message.patch.autoSync } : {}),
                 ...(message.patch.showFloatingPill !== undefined
                   ? { showFloatingPill: message.patch.showFloatingPill }
                   : {}),

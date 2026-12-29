@@ -107,6 +107,55 @@ body.is-popup {
   position: relative;
 }
 
+.md-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: auto;
+  max-width: 420px;
+  padding: 22px;
+  overflow-y: auto;
+}
+
+.md-choice h1 {
+  margin: 2px 0;
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+.md-choice p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.md-choice .md-btn {
+  flex-shrink: 0;
+  height: 38px;
+  font-size: 14px;
+  background: var(--surface);
+}
+
+.md-choice .md-btn:hover,
+.md-choice .md-btn:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.md-help {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: 12px;
+}
+
+.md-help a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
 /* Header */
 .md-header {
   display: flex;
