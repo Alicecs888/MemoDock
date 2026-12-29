@@ -120,7 +120,13 @@ async function checkPanel(start, channel) {
   }));
   const pending = [];
   const first = Promise.withResolvers();
-  channel.runtime.sendMessage = ({ type }) => {
+  let autoSync = null;
+  channel.runtime.sendMessage = ({ type, patch }) => {
+    if (type === 'GET_SETTINGS') return Promise.resolve({ autoSync });
+    if (type === 'UPDATE_SETTINGS') {
+      autoSync = patch.autoSync;
+      return Promise.resolve({ autoSync });
+    }
     if (type === 'SEARCH_CONVERSATIONS' || type === 'GET_CONVERSATION_DETAIL') {
       const task = Promise.withResolvers();
       pending.push(task);
@@ -139,8 +145,14 @@ async function checkPanel(start, channel) {
   const app = document.createElement('div');
   app.id = 'app';
   document.body.append(app);
+  const choice = rendered('#app');
   start();
+  await choice;
+  const manual = app.querySelector('[data-save="manual"]');
+  if (!manual || !app.querySelector('[data-save="auto"]') || pending.length) return 'missing-choice';
+  manual.click();
   await first.promise;
+  if (autoSync !== false || app.querySelector('#toggle-autosync').checked) return 'manual-choice';
   const list = { online: true, total: 2, items: conversations };
   pending.shift().resolve(list);
   await rendered('#result-list');
@@ -218,7 +230,7 @@ try {
       document.body.setAttribute('data-verified', 'gemini');
     }
     window.__MEMODOCK_CONTENT_LOADED__ = true;
-    const chrome = { runtime: {}, i18n: { getMessage: key => key } };
+    const chrome = { runtime: {}, storage: { onChanged: { addListener() {} } }, i18n: { getMessage: key => key } };
     ` + content.outputFiles[0].text.replaceAll('</script', '<\\/script') + `
     (` + checkDrafts.toString() + `)(gemini, content, chrome).then(status => {
       document.body.setAttribute('data-draft', status);
