@@ -1,12 +1,48 @@
+## MemoDock 0.0.29
+
+**[Mac (Apple silicon) ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-arm64.zip) · [Mac (Intel) ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-x64.zip) · [Windows EXE](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64.exe)** · [Mac (Apple silicon) DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-arm64.dmg) · [Mac (Intel) DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-x64.dmg) · [Windows installer / 安装包](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64-setup.exe) · [Windows ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64.zip) · [Chrome / Edge 1.2.10](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-browser-extension.zip) · [SHA256SUMS.txt](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/SHA256SUMS.txt)
+
+### 中文 · 自己决定何时保存网页对话
+
+#### ✨ 新增功能
+
+- **先选择保存方式** 首次使用浏览器扩展1.2.10时，打开扩展弹窗或侧栏，选择「自动保存」或「仅手动保存」。选择前不会收录网页对话。已有的保存设置会保留。
+- **按需保存** 自动保存会在回复结束后运行。选「仅手动保存」后，点「立即同步」才会保存当前对话。随时可以在扩展设置中切换。
+
+#### 🎨 体验优化
+
+- **减少浏览器权限** 扩展取消了通用标签页权限和未使用的localhost访问权限。配对后仍通过127.0.0.1连接本机桌面端。扩展内可以直接打开配对指南、桌面下载页和隐私说明。
+- **单独更新扩展** 桌面端升级不会替换浏览器扩展。已手动安装的用户请下载本页的扩展ZIP，解压到原目录，再到Chrome或Edge的扩展管理页点「重新加载」。
+
+#### 🐛 问题修复
+
+- **统一项目工作台名称** 客户端内置的0.0.28更新日志已与官网和发布页一致。项目工作台仍从「项目接力」进入。
+
+### English · Choose when to save browser chats
+
+#### ✨ New Features
+
+- **Choose a save mode** Open the popup or side panel in extension 1.2.10 and select Auto-save or Manual only. The extension waits for your choice before saving chats. Existing save preferences are preserved.
+- **Save on demand** Auto-save runs after a reply finishes. In Manual only mode, select Sync now to save the current conversation. You can switch modes in extension settings.
+
+#### 🎨 Improvements
+
+- **Fewer browser permissions** The extension no longer requests the general tabs permission or unused localhost access. Pairing still uses 127.0.0.1 on your computer. Open the setup guide, desktop downloads and privacy notice from the extension.
+- **Update the extension separately** Updating the desktop app leaves the browser extension in place. For unpacked installations, extract the extension ZIP from this page into the original folder and select Reload in Chrome or Edge extension settings.
+
+#### 🐛 Bug Fixes
+
+- **Consistent workspace name** The desktop release history for 0.0.28 now matches the website and release page. Open Workspace from Project handoff as before.
+
 ## MemoDock 0.0.28
 
 **[Mac (Apple silicon) ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.28/MemoDock-0.0.28-macos-arm64.zip) · [Mac (Intel) ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.28/MemoDock-0.0.28-macos-x64.zip) · [Windows EXE](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.28/MemoDock-0.0.28-windows-x64.exe)** · [Mac (Apple silicon) DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.28/MemoDock-0.0.28-macos-arm64.dmg) · [Mac (Intel) DMG](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.28/MemoDock-0.0.28-macos-x64.dmg) · [Windows installer / 安装包](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.28/MemoDock-0.0.28-windows-x64-setup.exe) · [Windows ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.28/MemoDock-0.0.28-windows-x64.zip) · [Chrome / Edge 1.2.9](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.28/MemoDock-0.0.28-browser-extension.zip) · [SHA256SUMS.txt](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.28/SHA256SUMS.txt)
 
-### 中文 · Meko对标升级、设备互联二期与本地数据目录迁移
+### 中文 · 项目工作台、设备互联二期与本地数据目录迁移
 
 #### ✨ 新增功能
 
-- **Meko对标升级** 在「项目接力」选中项目，点「项目工作台」。把记忆、对话和文档放在一起提问，点引用回到原文。团队共享使用自托管服务。
+- **项目工作台** 在「项目接力」选中项目，点「项目工作台」。把记忆、对话和文档放在一起提问，点引用回到原文。团队共享使用自托管服务。
 - **设备互联二期** 两台电脑都升级后，在「设备互联」邀请页点「允许跨网直连」，仅本次运行有效。直连受网络和路由器限制，连不上时可用自己的网盘。同步会共享整个对话归档，请只邀请自己的设备。
 - **本地数据目录迁移** 在「数据与设置 → 数据与备份」点「更改目录…」，选择本机磁盘上的上级目录，例如从C盘迁到D盘。请先备份，避开网盘同步目录。重启后核对对话、附件和同步设置。原库会保留，确认无误后再自行清理以释放空间。
 
@@ -34,11 +70,11 @@
 - **减少多余上传** 设备恢复直连时立即更新在线状态并撤回本机的备用请求，避免中心继续按旧请求上传。
 - **保护访问凭据** 设备归档会拦截包含完整项目或工作台凭据的记录。工作台显示的项目内容会遮盖完整设备邀请。
 
-### English · Meko-inspired workspace, cross-network sync and local data migration
+### English · Project workspace, cross-network sync and local data migration
 
 #### ✨ New Features
 
-- **Project workspace inspired by Meko** Select a project in Project handoff and open Workspace. Ask questions across memories, chats and documents. Follow citations to the original text. Teams can share selected knowledge through a self-hosted service.
+- **Project workspace** Select a project in Project handoff and open Workspace. Ask questions across memories, chats and documents. Follow citations to the original text. Teams can share selected knowledge through a self-hosted service.
 - **Device sync, phase two** Update both computers. Choose Allow internet access on the Devices invite page for this session. Direct access depends on your network and router. Use your own cloud drive if needed. Only invite your own computers because sync shares your entire chat archive.
 - **Move your local data folder** Back up your archive. Under Settings & data → Data & backup, choose Change folder… and select a local parent folder, for example on drive D instead of C. Avoid cloud sync folders. Check chats, attachments and sync settings after restart. Remove the old copy yourself only after verifying the new one.
 
