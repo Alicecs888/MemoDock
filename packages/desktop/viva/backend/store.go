@@ -42,7 +42,7 @@ func storeSummary(row M) M {
 	if row == nil {
 		return nil
 	}
-	return M{"id": row["id"], "externalId": row["external_id"], "platform": row["platform"],
+	return M{"id": row["id"], "externalId": row["external_id"], "platform": row["platform"], "importOrigin": str(row["import_origin"]),
 		"title": row["title"], "url": row["url"], "model": row["model"], "workspaceCwd": row["workspace_cwd"],
 		"tags": storeTags(row["tags_json"]), "starred": truth(row["starred"]), "messageCount": integer(row["message_count"]),
 		"attachmentCount": integer(row["attachment_count"]), "preview": row["preview"], "createdAt": row["created_at"],

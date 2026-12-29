@@ -836,6 +836,7 @@ var englishText = map[string]string{
 	"回到开头":          "Back to start",
 	"回到最新":          "Jump to latest",
 	"图片":            "Images",
+	"选择单线程 JSON、线程数组或含 threads.json 的数据备份。只导入用户和助手正文。": "Choose a thread JSON, an array of threads or a backup with threads.json. Only user and assistant text is imported.",
 	"在 Google Takeout 中选择 Gemini 应用活动，导出 JSON": "Export Gemini Apps activity as JSON from Google Takeout.",
 	"在%s显示": "Show in %s",
 	"在「全部」里选择一条原文，点击「记住」即可整理为项目记忆。":    "In All, choose a message and click Remember to save it as project memory.",
@@ -960,6 +961,15 @@ var englishText = map[string]string{
 	"异常 %d":      "Issues %d",
 	"异常归档":       "Damaged archive",
 	"归档格式":       "Format",
+
+	"Alma 关联": "Alma: link",
+	"选择原始 Alma 导出": "Choose an original Alma export",
+	"请选择 Alma ZIP 或 JSON 文件": "Choose an Alma ZIP or JSON file",
+	"核对旧版通用导入或从ZIP迁移的对话。仅在历史逐条匹配时关联，不新增对话。": "Only link earlier generic imports or ZIP transfers with matching histories. No new chats will be created.",
+	"关联已有Alma对话？": "Link existing Alma chats?",
+	"仅关联原有消息逐条匹配的对话，并追加新消息。其他对话将跳过。": "Only chats whose entire history matches will be linked and updated with new messages. All others will be skipped.",
+	"选择原始 ZIP 或 JSON。旧版导入或ZIP迁移后，选「Alma 关联」核对历史。": "Choose the original ZIP or JSON. For earlier imports or ZIP transfers, select Alma: link to verify the chat history.",
+
 	"当前决定":       "Current decision",
 	"当前列表中的用户要求": "User requirements in this list",
 	"当前列表中的用户要求和 Agent 提交的候选会显示在这里。": "User requirements from this list and suggestions from agents will appear here.",

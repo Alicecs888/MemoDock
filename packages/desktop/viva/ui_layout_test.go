@@ -147,6 +147,9 @@ func TestDesktopLayoutBounds(t *testing.T) {
 				m.pane, m.adminState.settings.tab = "settings", "配对与安全"
 				check(tr("配对扩展"), tr("我的设备组"), tr("MCP接入"), tr("数据与备份"))
 				m.pane = "import"
+				m.format = "alma-link"
+				check(tr("Alma 关联"), tr("选择原始 Alma 导出"))
+				m.format = "auto"
 				m.doc = documentPreview{Text: "Atlas", Format: "Pi CLI · 4", ConversationID: "pi-sample"}
 				check(tr("确认导入对话"), tr("内容预览"))
 				m.doc = documentPreview{}

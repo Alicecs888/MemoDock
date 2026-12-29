@@ -14,7 +14,7 @@ import {
   syncLocalAgents,
   syncLocalAgentsAsync,
 } from './collectors.js';
-import { MemoDockStore } from './db.js';
+import { ImportConflictError, MemoDockStore } from './db.js';
 import { getEntitlements } from './entitlements.js';
 import {
   buildContinuationPrompt,
@@ -1343,6 +1343,8 @@ export function createMemoDockServer(
           'claude',
           'deepseek',
           'gemini',
+          'alma',
+          'alma-link',
           'memodock',
         ]);
         const format: ImportFormatHint = validFormats.has(rawFmt as ImportFormatHint)
@@ -1556,6 +1558,10 @@ export function createMemoDockServer(
       sendJson(res, 404, { error: 'Not found' });
     } catch (err) {
       if (res.destroyed || res.writableEnded) return;
+      if (err instanceof ImportConflictError) {
+        sendJson(res, 409, { error: err.message });
+        return;
+      }
       if (err instanceof HttpError) {
         sendJson(res, err.status, { error: err.message });
         return;

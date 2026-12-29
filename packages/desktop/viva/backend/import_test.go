@@ -29,7 +29,7 @@ func TestCleanupDuringZipImport(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	assets, _, err := importZip(bytes.NewReader(data.Bytes()), int64(data.Len()))
+	assets, _, err := importZip(bytes.NewReader(data.Bytes()), int64(data.Len()), "auto")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -514,7 +514,7 @@ func TestChatGPTShards(t *testing.T) {
 	}
 	s := newStoreFixture(t)
 	valid := build("")
-	_, targets, err := importZip(bytes.NewReader(valid), int64(len(valid)))
+	_, targets, err := importZip(bytes.NewReader(valid), int64(len(valid)), "auto")
 	if err != nil || len(targets) != 11 || targets[2].Name != "export/conversations-2.json" || targets[10].Name != "export/conversations-10.json" {
 		t.Fatal("分片排序有误", err)
 	}
