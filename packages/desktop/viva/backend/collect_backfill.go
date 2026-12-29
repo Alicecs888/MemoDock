@@ -27,7 +27,7 @@ func hasAgentMedia(path string, data []byte) (bool, error) {
 		return bytes.Contains(raw, []byte(`"USER_EXPLICIT"`)) && bytes.Contains(raw, []byte(`"media"`))
 	}
 	full := filepath.Join(filepath.Dir(path), "transcript_full.jsonl")
-	if found := has(data); found || path == full || !collectRegular(full) {
+	if found := has(data); found || path == full || !sourceRegular(full) {
 		return found, nil
 	}
 	raw, err := os.ReadFile(full)

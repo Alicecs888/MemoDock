@@ -174,7 +174,7 @@ func (s *service) events(ctx context.Context, w http.ResponseWriter) {
 		}
 	}
 }
-func validateConfig(body M, patch bool) error {
+func validateConfigForStore(body M, patch bool, dataDir string) error {
 	for k, v := range body {
 		switch k {
 		case "port", "syncIntervalSec":
@@ -206,6 +206,10 @@ func validateConfig(body M, patch bool) error {
 					return bad("enabledAgents." + a + "必须为布尔值")
 				}
 			}
+		case "extraSourceDirs":
+			if err := validateSourceDirs(v, dataDir); err != nil {
+				return err
+			}
 		default:
 			if patch {
 				return bad("不允许的配置字段：" + k)
@@ -215,9 +219,6 @@ func validateConfig(body M, patch bool) error {
 	return nil
 }
 func (s *service) configure(body M) (M, error) {
-	if err := validateConfig(body, true); err != nil {
-		return nil, err
-	}
 	cfg, err := s.SaveConfig(body)
 	if err == nil {
 		select {

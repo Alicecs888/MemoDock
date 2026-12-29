@@ -44,6 +44,10 @@ func (s *service) api(w http.ResponseWriter, r *http.Request, route string, body
 	case "GET /api/config":
 		return M{"config": s.Config()}, nil
 	case "PATCH /api/config":
+		// 额外目录会扩大本机的文件读取范围，只接受桌面选取的目录。
+		if _, requested := body["extraSourceDirs"]; requested {
+			return nil, bad("请在桌面端选择额外来源目录")
+		}
 		cfg, err := s.configure(body)
 		return M{"config": cfg}, err
 	case "GET /api/conversations", "GET /api/search":

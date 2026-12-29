@@ -238,7 +238,15 @@ func (s *service) transferInfo(opts M) (M, error) {
 	conv, lines := source.conv, source.lines
 	info := M{"codex": codexAvailable(), "intro": source.intro}
 	cwd, _ := transferDirectory(M{"cwd": pickText(opts["cwd"], conv["workspaceCwd"])})
-	info["targets"], info["issues"] = sessionTargets(cwd)
+	selected := map[string]string{}
+	if target, root := str(opts["target"]), str(opts["targetRoot"]); target != "" && root != "" {
+		selected[target] = root
+	}
+	targets, issues, targetRoots := sessionTargetsFor(s.Config(), s.Dir, cwd, selected)
+	info["targets"], info["issues"], info["targetRoots"] = targets, issues, targetRoots
+	if accounts := sessionTargetAccounts(targetRoots); len(accounts) > 0 {
+		info["targetRootAccounts"] = accounts
+	}
 	info["cwd"], info["count"], info["masked"] = cwd, len(lines), source.masked
 	turns, merged, users := 0, 0, 0
 	for i, line := range lines {

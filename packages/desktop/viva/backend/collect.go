@@ -33,7 +33,9 @@ func customCodexHome() string {
 	return ""
 }
 
-func collectRoots() (map[string][]string, error) {
+func collectRoots() (map[string][]string, error) { return collectRootsFor(nil, "") }
+
+func collectRootsFor(cfg M, dataDir string) (map[string][]string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
@@ -69,11 +71,30 @@ func collectRoots() (map[string][]string, error) {
 	} else if local := os.Getenv("LOCALAPPDATA"); runtime.GOOS == "windows" && local != "" {
 		trae = append(trae, filepath.Join(local, "Programs", "Trae CN", "Trae CN.exe"))
 	}
+	ag := antigravityBrains(home)
+	claude := []string{filepath.Join(home, ".claude/projects")}
+	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); filepath.IsAbs(dir) && checkSourceDir(filepath.Join(dir, "projects"), dataDir) == nil && localTransferDirectory(dir) {
+		claude = appendRoot([]string{filepath.Join(dir, "projects")}, claude[0])
+	}
+	extra := obj(cfg["extraSourceDirs"])
+	for _, agent := range []string{"claude_code", "antigravity"} {
+		for _, dir := range texts(extra[agent]) {
+			// 授权后目录也可能被替换成链接，失效时跳过该来源，保留设置中的移除入口。
+			if checkSourceDir(dir, dataDir) != nil {
+				continue
+			}
+			if agent == "claude_code" {
+				claude = expandClaudeRoots(claude, dir, 0)
+			} else {
+				ag = expandAntigravityRoots(ag, dir)
+			}
+		}
+	}
 	return map[string][]string{
-		"antigravity": {filepath.Join(home, ".gemini/antigravity/brain"), filepath.Join(home, ".gemini/antigravity-cli/brain"), filepath.Join(home, ".gemini/antigravity-ide/brain")},
+		"antigravity": ag,
 		"codex":       {codex, archived},
 
-		"claude_code":      {filepath.Join(home, ".claude/projects")},
+		"claude_code":      claude,
 		"gemini_cli":       {filepath.Join(home, ".gemini/tmp")},
 		"cursor":           {filepath.Join(cursor, "Cursor/User/workspaceStorage")},
 		"opencode":         {filepath.Join(home, ".local/share/opencode/storage")},
@@ -117,11 +138,14 @@ func collectFiles(agent string, roots []string) ([]string, error) {
 				return
 			}
 			logs := filepath.Join(folder, ".system_generated/logs")
-			compact := filepath.Join(logs, "transcript.jsonl")
-			if collectRegular(compact) {
-				add(compact)
-			} else {
-				add(filepath.Join(logs, "transcript_full.jsonl"))
+			if !sourceFolder(filepath.Dir(logs)) || !sourceFolder(logs) {
+				return
+			}
+			for _, name := range []string{"transcript.jsonl", "transcript_full.jsonl"} {
+				if path := filepath.Join(logs, name); sourceRegular(path) {
+					paths = append(paths, path)
+					return
+				}
 			}
 		}
 		for _, root := range roots {
@@ -240,11 +264,12 @@ func collectStat(agent, path string) (fs.FileInfo, float64, error) {
 	return st, float64(modified.UnixNano()) / 1e6, nil
 }
 func (s *Store) Detect() ([]M, error) {
-	roots, err := collectRoots()
+	cfg := s.Config()
+	roots, err := collectRootsFor(cfg, s.Dir)
 	if err != nil {
 		return nil, err
 	}
-	config := obj(s.Config()["enabledAgents"])
+	config := obj(cfg["enabledAgents"])
 	counts, err := s.Query("SELECT platform,COUNT(*) AS n FROM conversations GROUP BY platform")
 	if err != nil {
 		return nil, err
@@ -311,6 +336,15 @@ func (s *Store) Detect() ([]M, error) {
 			count++
 		}
 		row := M{"agent": id, "name": platformName(id), "rootPath": root, "exists": exists || len(files) > 0, "enabled": config[id] != false, "detectedFiles": len(files), "estimatedSessions": count, "syncedConversations": synced[id]}
+		if supportsExtraSourceDirs(id) {
+			var rootPaths []string
+			for _, dir := range dirs {
+				if sourceFolder(dir) {
+					rootPaths = append(rootPaths, dir)
+				}
+			}
+			row["rootPaths"] = rootPaths
+		}
 		if err := s.sourceReport(row); err != nil {
 			return nil, err
 		}
@@ -329,11 +363,17 @@ func (s *Store) syncSources(agent string, config M, rescan bool) (M, error) {
 	if agent != "" && !IsLocalAgent(agent) {
 		return nil, errors.New("未知的本地来源")
 	}
-	roots, err := collectRoots()
+	enabled := obj(config["enabledAgents"])
+	extra := M{}
+	for id, dirs := range obj(config["extraSourceDirs"]) {
+		if agent == id || agent == "" && enabled[id] != false {
+			extra[id] = dirs
+		}
+	}
+	roots, err := collectRootsFor(M{"extraSourceDirs": extra}, s.Dir)
 	if err != nil {
 		return nil, err
 	}
-	enabled := obj(config["enabledAgents"])
 	started := now()
 	results := []M{}
 	total := 0
@@ -373,6 +413,7 @@ func (s *Store) syncSources(agent string, config M, rescan bool) (M, error) {
 			groups = codexGroups(files)
 		}
 		consumed := map[string]bool{}
+		updated := map[string]bool{}
 		for _, path := range files {
 			if consumed[path] {
 				continue
@@ -399,7 +440,17 @@ func (s *Store) syncSources(agent string, config M, rescan bool) (M, error) {
 			if folderUpdates[path] {
 				count, skip = max(count, 1), false
 			}
-			synced += count
+			// 多个日志可在同一轮中依次补全一条会话，更新数仍按会话计。
+			if count > 0 && supportsExtraSourceDirs(id) {
+				for key := range scan.next[path] {
+					if key != "" {
+						updated[key] = true
+					}
+				}
+				synced = len(updated)
+			} else {
+				synced += count
+			}
 			if skip {
 				skipped++
 			}
@@ -485,6 +536,9 @@ func (s *Store) collectOne(agent, path string, retry bool, scan *sourceScan) (in
 		inputs, err = collectDatabase(agent, path, mtime)
 	} else {
 		input := &collectChat{path: path, id: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), agent: agent}
+		if agent == "antigravity" {
+			input.allowedBrain = filepath.Dir(agConversationDir(path))
+		}
 		if agent == "codex" {
 			file, e := os.Open(path)
 			if e != nil {
@@ -586,6 +640,11 @@ func (s *Store) collectOne(agent, path string, retry bool, scan *sourceScan) (in
 			n, err = s.backfillMedia(input)
 			count = max(count, n)
 		} else if !recheck && !(same && partial && bad) {
+			if supportsExtraSourceDirs(agent) && scan != nil {
+				// 已跟踪的源文件继续产生消息时保留原同步行为，首次发现的其他目录则核对删除标记。
+				_, tracked := scan.old[path][StableID(agent, str(input["externalId"]))]
+				input["checkSourceDeletion"] = !scan.rescan && (!tracked || same)
+			}
 			// 旧缓存已经成功处理过但本机已删除的对话只计入识别数，显式重扫才允许补录。
 			if verifyCached {
 				existing, e := s.One("SELECT 1 FROM conversations WHERE id=?", StableID(agent, str(input["externalId"])))
@@ -608,8 +667,9 @@ func (s *Store) collectOne(agent, path string, retry bool, scan *sourceScan) (in
 					continue
 				}
 			}
-			_, err = s.Upsert(input)
-			if err == nil {
+			var saved M
+			saved, err = s.Upsert(input)
+			if err == nil && saved["unchanged"] != true {
 				count++
 			}
 		}

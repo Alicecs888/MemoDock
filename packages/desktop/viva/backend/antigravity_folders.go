@@ -14,7 +14,7 @@ func (scan *sourceScan) antigravityIndex(roots []string) error {
 	for _, root := range roots {
 		dir := filepath.Dir(root)
 		path := filepath.Join(dir, "conversation_summaries.db")
-		if !collectRegular(path) {
+		if !sourceRegular(path) {
 			continue
 		}
 		db, err := OpenSourceDB(path)

@@ -560,6 +560,22 @@ func (s *Store) Upsert(in M) (M, error) {
 		if err != nil {
 			return err
 		}
+		if supportsExtraSourceDirs(platform) && existing == nil {
+			removed, err := tx.SourceRecord("deleted:" + id)
+			if err != nil {
+				return err
+			}
+			if removed != nil {
+				if in["checkSourceDeletion"] == true {
+					result["unchanged"] = true
+					return nil
+				}
+				// 用户主动重扫、明确导入或原日志继续更新时，随本次成功写入解除删除标记。
+				if err := tx.Exec("DELETE FROM source_scan_cache WHERE source_path=?", "deleted:"+id); err != nil {
+					return err
+				}
+			}
+		}
 		var prior M
 		var oldID string
 		prev := strings.TrimSpace(str(in["previousExternalId"]))
@@ -614,6 +630,14 @@ func (s *Store) Upsert(in M) (M, error) {
 		}
 		if origin == "alma" && !linkAlma && !almaHistoryComplete(old, clean) {
 			return errors.New("Alma 消息缺失或正文不完整，已保留原归档 / Incomplete Alma history; original kept")
+		}
+		// 多账号副本共用稳定会话号。仅接受能延续现有正文的副本，避免改目录时以较短或无关的历史覆盖原文。
+		if supportsExtraSourceDirs(platform) && in["sourceKind"] == "agent_collector" && len(old) > 0 &&
+			str(existing["source_path"]) != "" && existing["source_path"] != in["sourcePath"] {
+			if !extendsSourceHistory(old, clean) {
+				result["unchanged"] = true
+				return nil
+			}
 		}
 		// Pi日志只追加。旧文件或同编号的其他正文不能覆盖已经收录的新一轮对话。
 		if (platform == "pi" || platform == "omp") && len(old) > 0 {
@@ -688,9 +712,22 @@ func (s *Store) Upsert(in M) (M, error) {
 				}
 				seen[key] = true
 				prev := previous[key]
-				if len(maps(prev["attachments"])) > 0 && sameAgentAttachmentBody(platform, str(in["sourcePath"]), prev, msg) {
-					messages[i] = retainAgentFiles(prev, msg)
+				if prev == nil {
+					continue
 				}
+				sameBody := sameAgentAttachmentBody(platform, str(in["sourcePath"]), prev, msg)
+				if supportsExtraSourceDirs(platform) && (sameBody || strings.HasPrefix(str(msg["content"]), str(prev["content"]))) {
+					// 续写副本可能只有部分附件或省略思考段，后续同一文件再追加也要保留已保存的内容。
+					partial := len(maps(msg["attachments"])) < len(maps(prev["attachments"]))
+					msg = mergeStorePair(prev, msg, partial || existing["source_path"] != in["sourcePath"])
+					if strings.HasPrefix(str(prev["thinking"]), str(msg["thinking"])) {
+						msg["thinking"] = prev["thinking"]
+					}
+				}
+				if len(maps(prev["attachments"])) > 0 && sameBody {
+					msg = retainAgentFiles(prev, msg)
+				}
+				messages[i] = msg
 			}
 		}
 		bySource := map[string]M{}
