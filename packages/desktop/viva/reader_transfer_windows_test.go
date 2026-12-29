@@ -15,7 +15,16 @@ func TestWindowsClaudeResumeEnvironment(t *testing.T) {
 	if err := os.Mkdir(cwd, 0700); err != nil {
 		t.Fatal(err)
 	}
+	// Windows临时目录可能是8.3短路径，PowerShell会展开它。让子进程用相对路径验证真正的工作目录。
+	marker, err := os.CreateTemp(cwd, "resume-*.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := marker.Close(); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("TEST_CWD", cwd)
+	t.Setenv("TEST_MARKER", filepath.Base(marker.Name()))
 	for _, config := range []string{".claude", "My $work’s 'files'"} {
 		dir := filepath.Join(home, config)
 		want := dir
@@ -29,7 +38,11 @@ func TestWindowsClaudeResumeEnvironment(t *testing.T) {
 $ErrorActionPreference = 'Stop'
 $initial = $PWD.Path
 function claude {
-  if ($PWD.Path -ne $env:TEST_CWD -or [string]$env:CLAUDE_CONFIG_DIR -ne [string]$env:TEST_CONFIG -or ($args -join ' ') -ne '--resume example') { throw 'wrong target' }
+  if ($PWD.Path -ne (Get-Item -LiteralPath $env:TEST_CWD).FullName) { throw 'wrong PowerShell directory' }
+  $marker = cmd.exe /d /c dir /b $env:TEST_MARKER
+  if ($LASTEXITCODE -ne 0 -or $marker -cne $env:TEST_MARKER) { throw 'wrong child working directory' }
+  if ([string]$env:CLAUDE_CONFIG_DIR -cne [string]$env:TEST_CONFIG) { throw 'wrong account' }
+  if (($args -join ' ') -cne '--resume example') { throw 'wrong arguments' }
   throw 'test abort'
 }
 try { ` + cmd + ` } catch { if ($_.Exception.Message -ne 'test abort') { throw }; $called = $true }
