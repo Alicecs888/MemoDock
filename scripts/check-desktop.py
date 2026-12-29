@@ -230,6 +230,19 @@ def verify(executable, launch, standalone=False, open_folder=False):
         expected = json.loads(manifest.read_text(encoding="utf-8"))["version"]
         if results[1]["serverInfo"]["version"] != expected:
             raise RuntimeError(f"Stdio version does not match {expected}")
+        cli = [executable, "--agent-cli"]
+        if os.name != "nt":
+            link = home / "memodock"
+            link.symlink_to(executable.resolve())
+            cli = [link]
+        elif not standalone:
+            cli = [executable.parent / "bin/memodock.exe"]
+        version = subprocess.run([*cli, "version"], cwd=home, env=env, capture_output=True, check=True, timeout=15)
+        if json.loads(version.stdout)["data"]["version"] != expected:
+            raise RuntimeError("Bundled CLI version does not match desktop")
+        disabled = subprocess.run([*cli, "status"], cwd=home, env=env, capture_output=True, timeout=15)
+        if disabled.returncode != 1 or disabled.stdout or b"Enable CLI" not in disabled.stderr:
+            raise RuntimeError("Bundled CLI must require opt-in")
         print("Stdio OK,", len(tools), "tools")
         if not launch:
             return

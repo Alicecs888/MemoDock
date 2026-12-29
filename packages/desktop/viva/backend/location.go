@@ -79,11 +79,26 @@ func readLocation(home string) (DataLocation, error) {
 }
 
 func (v DataLocation) managed(path string) bool {
-	if path == "" || sameDirectory(path, v.Directory) || sameDirectory(path, filepath.Join(v.home, ".memodock")) {
+	if path == "" {
+		return true
+	}
+	// 环境变量可能经过软链接或盘符别名指向迁移留下的旧库，也应跟随当前定位。
+	info, err := os.Stat(path)
+	matches := func(dir string) bool {
+		if sameDirectory(path, dir) {
+			return true
+		}
+		if err != nil {
+			return false
+		}
+		other, e := os.Stat(dir)
+		return e == nil && os.SameFile(info, other)
+	}
+	if matches(v.Directory) || matches(filepath.Join(v.home, ".memodock")) {
 		return true
 	}
 	for _, old := range v.Previous {
-		if sameDirectory(path, old) {
+		if matches(old) {
 			return true
 		}
 	}

@@ -14,6 +14,40 @@ import (
 
 const projectUsage = "MemoDock --project <absolute-directory|.> context | prompt | hook | changes <cursor> | source <id> | search <text> | propose | export | import | stdio | work-stdio | ask <question> | upload <file>... | gaps | extract | serve [options] | pi [args...] | omp [args...]"
 
+func cliProject(dir, project string) (string, error) {
+	if project == "." {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		home, err := os.UserHomeDir()
+		if err != nil || cwd == filepath.Clean(home) || cwd == filepath.Clean(dir) {
+			return "", errContextProject
+		}
+		project = cwd
+	}
+	if !contextProject(project) {
+		return "", errContextProject
+	}
+	return project, nil
+}
+
+func projectCLIInput(in io.Reader, project string, hook bool) (M, error) {
+	var input M
+	raw, err := io.ReadAll(io.LimitReader(in, (1<<20)+1))
+	if err != nil || len(raw) > 1<<20 || json.Unmarshal(raw, &input) != nil || input == nil {
+		return nil, errors.New("需要单个JSON对象")
+	}
+	if hook && (input["cwd"] != project || input["hook_event_name"] != "SessionStart") {
+		return nil, errContextProject
+	}
+	return input, nil
+}
+
+func (snapshot ProjectContext) sessionStart() M {
+	return M{"hookSpecificOutput": M{"hookEventName": "SessionStart", "additionalContext": snapshot.Prompt()}}
+}
+
 // 本地命令和项目MCP共用校验与查询逻辑。启动钩子必须同时匹配客户端报告的目录。
 func ProjectCLI(dir, exe string, args []string, in io.Reader, out io.Writer) error {
 	if len(args) == 1 && args[0] == "--help" {
@@ -23,21 +57,11 @@ func ProjectCLI(dir, exe string, args []string, in io.Reader, out io.Writer) err
 	if len(args) < 2 {
 		return errors.New(projectUsage)
 	}
-	project, op := args[0], args[1]
-	if project == "." {
-		cwd, err := os.Getwd()
-		if err != nil {
-			return err
-		}
-		home, err := os.UserHomeDir()
-		if err != nil || cwd == filepath.Clean(home) || cwd == filepath.Clean(dir) {
-			return errContextProject
-		}
-		project = cwd
+	project, err := cliProject(dir, args[0])
+	if err != nil {
+		return err
 	}
-	if !contextProject(project) {
-		return errContextProject
-	}
+	op := args[1]
 	var tool string
 	input := M{}
 	switch {
@@ -57,15 +81,11 @@ func ProjectCLI(dir, exe string, args []string, in io.Reader, out io.Writer) err
 		case "stdio":
 			return runStdio(dir, exe, project, in, out)
 		case "propose", "hook":
-			raw, err := io.ReadAll(io.LimitReader(in, (1<<20)+1))
-			if err != nil || len(raw) > 1<<20 || json.Unmarshal(raw, &input) != nil || input == nil {
-				return errors.New("需要单个JSON对象")
+			input, err = projectCLIInput(in, project, op == "hook")
+			if err != nil {
+				return err
 			}
-			if op == "hook" {
-				if input["cwd"] != project || input["hook_event_name"] != "SessionStart" {
-					return errContextProject
-				}
-			} else {
+			if op == "propose" {
 				tool = "propose_project_memory"
 			}
 		case "prompt", "context", "export", "import":
@@ -83,7 +103,6 @@ func ProjectCLI(dir, exe string, args []string, in io.Reader, out io.Writer) err
 	}
 
 	var s *Store
-	var err error
 	if op == "import" || op == "propose" {
 		s, err = OpenStore(dir)
 	} else {
@@ -109,7 +128,7 @@ func ProjectCLI(dir, exe string, args []string, in io.Reader, out io.Writer) err
 			return err
 		}
 		if op == "hook" {
-			data = M{"hookSpecificOutput": M{"hookEventName": "SessionStart", "additionalContext": snapshot.Prompt()}}
+			data = snapshot.sessionStart()
 		}
 	case "export":
 		data, err = memory.ExportContext(ctx, project)

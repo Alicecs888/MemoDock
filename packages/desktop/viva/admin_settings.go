@@ -33,6 +33,7 @@ type adminPlan struct {
 	Capabilities map[string]bool
 }
 type adminSettings struct {
+	cli          cliStatus
 	report       *adminDiagnosis
 	backups      []adminBackup
 	login        map[string]bool
@@ -62,7 +63,7 @@ func (m *model) loadAdminSettings() {
 		m.adminRead("/api/backups", &backup, func() { s.backups = backup.Backups })
 	case "配对与安全":
 		// 访问权限和端口来自通用配置，无需读取扩展配对码或扫描数据库。
-		return
+		s.cli = checkCLI(m.service.DataDir)
 	default:
 		var entitlements adminPlan
 		m.adminRead("/api/entitlements", &entitlements, func() { s.plan = entitlements })
@@ -333,6 +334,7 @@ func (m *model) pairingSettings() {
 			adminHint(fmt.Sprintf(tr("下次启动将尝试使用端口 %d。"), a.config.Port))
 		}
 	})
+	m.cliSettings()
 }
 
 // 配对码被使用或重新生成后会提前失效。只在当前设置页存在有效码时轮询。

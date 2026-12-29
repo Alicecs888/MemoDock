@@ -44,6 +44,20 @@ func stdioMode(args []string, resources string) bool {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--agent-cli" {
+		os.Exit(backend.AgentCLI(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	}
+	if runtime.GOOS == "windows" && len(os.Args) == 2 && os.Args[1] == "--remove-agent-cli" {
+		if err := uninstallCLI(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	// Mac入口直接链接桌面程序，原位升级时只需原有主程序的执行权限。
+	if runtime.GOOS == "darwin" && filepath.Base(os.Args[0]) == "memodock" {
+		os.Exit(backend.AgentCLI(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	}
 	if len(os.Args) == 2 && os.Args[1] == backend.PDFReaderFlag {
 		os.Exit(backend.PDFReader())
 	}
