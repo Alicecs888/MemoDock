@@ -77,6 +77,7 @@ func TestNativeSecurityAndPairing(t *testing.T) {
 		t.Fatal("未能配对")
 	}
 	call("POST", "/api/auth/pair", browser, M{"code": code}, 401)
+	call("PATCH", "/api/config", auth, M{"extraSourceDirs": M{"claude_code": []string{t.TempDir()}}}, 400)
 	call("PATCH", "/api/config", auth, M{"requirePairingToken": true}, 200)
 	call("GET", "/api/stats", cli, nil, 401)
 	call("GET", "/api/stats", auth, nil, 200)

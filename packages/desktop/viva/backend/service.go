@@ -434,6 +434,10 @@ func (s *service) invoke(ctx context.Context, method string, args []any, preview
 		return s.SourceHealth()
 	case "triggerSyncFromTray":
 		return s.syncAgents("")
+	case "setSourceFolders":
+		return s.withSyncLock(func() (M, error) {
+			return s.configure(M{"extraSourceDirs": arg})
+		})
 	case "setAutoSync":
 		return s.configure(M{"autoSyncAgents": arg})
 	}

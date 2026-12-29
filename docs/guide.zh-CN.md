@@ -17,23 +17,23 @@
 
 打开[最新正式版](https://github.com/Evvvvvvvan/MemoDock/releases/latest)，按系统选一个文件，无需登录GitHub。开发分支的表格会提前列出目标版本，若还未发布，请以正式发布页为准。
 
-**从0.0.1升级**时需要先手动换一次程序，因为旧版没有更新按钮。先[备份数据库和附件](#备份与恢复)，把没写完的稿子另存一份，退出旧版，再从下表下载0.0.29。以后可以[在应用内升级](#在应用内升级)。
+**从0.0.1升级**时需要先手动换一次程序，因为旧版没有更新按钮。先[备份数据库和附件](#备份与恢复)，把没写完的稿子另存一份，退出旧版，再从下表下载0.0.30。以后可以[在应用内升级](#在应用内升级)。
 
 | 系统 | 免安装 | 其他下载 |
 | --- | --- | --- |
-| 搭载Apple芯片的Mac，macOS 14及以上 | [Mac应用ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-arm64.zip) | [DMG磁盘映像](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-arm64.dmg) |
-| 搭载Intel处理器的Mac（x86_64），macOS 14及以上 | [Mac应用ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-x64.zip) | [DMG磁盘映像](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-macos-x64.dmg) |
-| Windows x64 | [单文件EXE](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64.exe) | [当前用户安装包](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64-setup.exe) · [便携版ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-windows-x64.zip) |
+| 搭载Apple芯片的Mac，macOS 14及以上 | [Mac应用ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-arm64.zip) | [DMG磁盘映像](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-arm64.dmg) |
+| 搭载Intel处理器的Mac（x86_64），macOS 14及以上 | [Mac应用ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-x64.zip) | [DMG磁盘映像](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-macos-x64.dmg) |
+| Windows x64 | [单文件EXE](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-windows-x64.exe) | [当前用户安装包](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-windows-x64-setup.exe) · [便携版ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-windows-x64.zip) |
 
 **Mac该选哪一版？** 打开苹果菜单 →「关于本机」。如果「芯片」显示Apple M系列，选 `arm64`。如果「处理器」显示Intel，选 `x64`。两个版本都支持在应用内更新，更新时会下载与当前应用架构一致的版本。
 
 GitHub自动生成的 **Source code** 只包含源码，想直接运行应用，请选上表里的文件。
 
-**打开文件前先核对下载内容。** 在下载目录运行对应系统的命令，把文件名换成你下载的文件名。对照本版[SHA256SUMS.txt](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/SHA256SUMS.txt)里同名文件的校验值，忽略字母大小写。结果不一致时，请勿运行，重新下载。
+**打开文件前先核对下载内容。** 在下载目录运行对应系统的命令，把文件名换成你下载的文件名。对照本版[SHA256SUMS.txt](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/SHA256SUMS.txt)里同名文件的校验值，忽略字母大小写。结果不一致时，请勿运行，重新下载。
 
-- macOS终端（Apple芯片）用 `shasum -a 256 MemoDock-0.0.29-macos-arm64.zip`
-- macOS终端（Intel）用 `shasum -a 256 MemoDock-0.0.29-macos-x64.zip`
-- Windows PowerShell用 `(Get-FileHash -Algorithm SHA256 -Path MemoDock-0.0.29-windows-x64.exe).Hash`
+- macOS终端（Apple芯片）用 `shasum -a 256 MemoDock-0.0.30-macos-arm64.zip`
+- macOS终端（Intel）用 `shasum -a 256 MemoDock-0.0.30-macos-x64.zip`
+- Windows PowerShell用 `(Get-FileHash -Algorithm SHA256 -Path MemoDock-0.0.30-windows-x64.exe).Hash`
 
 Mac版采用临时签名，未经Apple公证。Windows程序均未签名。即使校验值一致，系统也可能拦截首次启动。请保持安全防护开启。
 
@@ -47,7 +47,7 @@ Mac版采用临时签名，未经Apple公证。Windows程序均未签名。即�
 
 首次启动时，记忆坞会自动读取支持的本地历史。如果只想试样例，避免收录个人对话，可以使用没有个人历史的独立系统账号。单独更改归档目录不会改变读取来源。
 
-在「数据与设置 → 常规」确认版本号是 `0.0.29`，再打开一段熟悉的对话。如果仍然显示旧版本，先退出记忆坞，检查快捷方式指向的程序位置。
+在「数据与设置 → 常规」确认版本号是 `0.0.30`，再打开一段熟悉的对话。如果仍然显示旧版本，先退出记忆坞，检查快捷方式指向的程序位置。
 
 在「数据与设置 → 常规」可以调整外观和界面语言，也可以开启「登录时启动」。语言默认跟随系统，指定简体中文或英文后重启生效。程序位置有变动时，请核对[Stdio客户端配置](mcp.md)里的启动路径。
 
@@ -138,6 +138,8 @@ Mac版采用临时签名，未经Apple公证。Windows程序均未签名。即�
 
 Grok Bot支持两种结构。一种用 `id`、`title`、`messages[{role,content}]`，另一种用 `conversationId`、`responses[{sender,message}]`。如果有对话没同步进来，先看对应来源的检查结果。原工具还在写日志时，可以等写完再试。
 
+**同一工具的多个账号**　展开Claude Code或Antigravity，点「额外来源目录 → 添加目录…」，选择需要收录的会话目录。只选择自己信任的目录，来源和记忆坞资料库不能互相包含。移除来源会停止从该路径收录，已经保存的对话会保留。往这两个工具导入会话前，请在「目标会话库」核对账号和实际路径。自定义Antigravity库请在对应账号内按标题找到会话。
+
 ### Trae CN
 
 - **旧对话**　在Trae CN中导出Markdown，再到「导入与同步 → 文件导入 → Trae CN导出文件…」打开。检查角色和正文再确认。无法区分角色时，整篇保留为一条原文。直接把Markdown拖进通用导入区会存成文档。
@@ -163,14 +165,17 @@ ZIP内的对话JSON解压后合计最多4 GiB，每条对话、每个附件、�
 | Claude | 导出的ZIP或JSON。读取对话、可用的附件和单独记录的 `thinking` 块。 |
 | DeepSeek | 导出的ZIP或JSON。读取当前分支，区分 `THINK` 和 `RESPONSE` 片段。 |
 | Gemini | Google Takeout里的Gemini应用活动JSON，或含这份JSON的ZIP。能识别中英文活动前缀，处理表格和代码块。 |
+| Alma | 单条对话JSON、对话数组，或含一份 `threads.json` 的备份ZIP。可选「自动识别」或「Alma」。仅收录用户和助手的文字，不含工具调用、思考和附件。 |
 | 记忆坞 | 对话ZIP或JSON。数据库快照在「数据与设置 → 数据与备份」里恢复。 |
 | 本地文档 | 每次选一个UTF-8格式的 `.md` 或 `.txt` 文件，最大2 MiB。正文相同会跳过。导入后可以手动关联项目。 |
+
+**继续导入旧的Alma对话**　如果此前已通过通用格式导入，或通过记忆坞对话ZIP恢复，选「Alma 关联」，提供可信的原始Alma导出并确认。仅支持逐条匹配的纯文本历史。已有消息须与原始导出的开头相符，保留的附件、思考或编号冲突会阻止关联。普通记忆坞JSON不携带可信来源，迁移请用对话ZIP。后续再导入时用「自动识别」即可。混合多种格式的数组会优先导入Alma并提示跳过的条目，其他来源请用各自的导出文件单独导入。
 
 ## 浏览器扩展
 
 **Gemini会话标题相同怎么办？** 先把桌面端升级到0.0.21或更高版本，再将扩展更新到1.2.7或更高版本，刷新已打开的Gemini网页。逐一打开有问题的会话，等标题和正文加载完成后同步。扩展会优先匹配当前会话链接。旧标题与扩展上次成功同步的记录一致时才能自动纠正。手动改过的标题会保留。若扩展缓存已清除、换过浏览器或无法核对旧名，可在桌面端打开原文后手动重命名。
 
-下载[浏览器扩展ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.29/MemoDock-0.0.29-browser-extension.zip)，解压到准备长期保留的文件夹，确认里面有 `manifest.json`。Chrome和Edge需为116或更高版本。扩展跟随浏览器语言，支持英文和简体中文。对话原文和导出的内容保持原样。
+下载[浏览器扩展ZIP](https://github.com/Evvvvvvvan/MemoDock/releases/download/v0.0.30/MemoDock-0.0.30-browser-extension.zip)，解压到准备长期保留的文件夹，确认里面有 `manifest.json`。Chrome和Edge需为116或更高版本。扩展跟随浏览器语言，支持英文和简体中文。对话原文和导出的内容保持原样。
 
 如果你想从源码构建，可以在仓库根目录用Node.js 24运行以下命令。
 
@@ -387,6 +392,8 @@ macOS版会在 `/Applications` 下的ChatGPT或Codex应用中找兼容的可执�
 点「上下文 → 自动装载」查看当前项目会带给Agent的资料。短事实和偏好可以自动提炼，开场背景和助手报告会注明需要核实。点出处核对原话，选「隐藏」可阻止这条内容继续自动装载。停用「自动提炼本项目」仍会保留已确认记忆。个人偏好只在来源项目选择共享、目标项目选择接收后生效。
 
 在「数据与设置 → MCP接入 → 客户端」选择「项目Stdio」，从项目根目录启动。需要固定授权一个项目时，在「数据与设置 → 配对与安全」开启「严格配对」，再从「项目接力 → 上下文 → 接入Agent」签发项目密钥。切换项目时重新连接。Pi、oh-my-pi和Codex CLI的开场方式、交换文件和SDK示例见[项目上下文指南](project-context.md#中文上手)。
+
+**从终端接手**　在「数据与设置 → 配对与安全」启用[命令行工具](agent-cli.md)。从项目目录运行 `memodock status` 核对访问范围，`memodock session list` 列出会话。记忆提案仍需在桌面端审核。原有的 `--project` 命令继续可用。
 
 ### 下次怎么查到这条决定
 

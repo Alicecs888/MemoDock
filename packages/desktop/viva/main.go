@@ -43,7 +43,35 @@ func stdioMode(args []string, resources string) bool {
 	return len(args) >= 2 && (args[1] == "--stdio" || filepath.Clean(args[1]) == filepath.Join(resources, "mcp", "index.cjs"))
 }
 
+// 默认安装卷可能忽略文件名大小写，只有命令行链接才转到短命令入口。
+func agentCLIEntry(args []string) bool {
+	if !strings.EqualFold(filepath.Base(args[0]), "memodock") ||
+		len(args) > 1 && (args[1] == "--project" || args[1] == "--stdio") {
+		return false
+	}
+	path, err := exec.LookPath(args[0])
+	if err != nil {
+		return false
+	}
+	_, err = os.Readlink(path)
+	return err == nil
+}
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--agent-cli" {
+		os.Exit(backend.AgentCLI(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	}
+	if runtime.GOOS == "windows" && len(os.Args) == 2 && os.Args[1] == "--remove-agent-cli" {
+		if err := uninstallCLI(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	// Mac入口直接链接桌面程序，原位升级时只需原有主程序的执行权限。
+	if runtime.GOOS == "darwin" && agentCLIEntry(os.Args) {
+		os.Exit(backend.AgentCLI(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	}
 	if len(os.Args) == 2 && os.Args[1] == backend.PDFReaderFlag {
 		os.Exit(backend.PDFReader())
 	}

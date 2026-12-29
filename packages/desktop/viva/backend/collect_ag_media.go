@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -150,7 +151,7 @@ func collectDocumentType(name string, data []byte) string {
 }
 
 // 反重力可能将用户上传的 PNG 转存为 JPEG，实际图片类型以文件头为准。
-func (m *collectMedia) antigravityUpload(log, text string, item M) string {
+func (m *collectMedia) antigravityUpload(log, text string, item M, allowedRoots ...string) string {
 	raw := str(item["uri"])
 	if raw == "" {
 		return text
@@ -179,9 +180,17 @@ func (m *collectMedia) antigravityUpload(log, text string, item M) string {
 	if len(m.files) >= collectFileCount {
 		return text
 	}
-	session := filepath.Dir(filepath.Dir(filepath.Dir(log)))
+	session := agConversationDir(log)
 	home, err := os.UserHomeDir()
-	if !local || err != nil || filepath.Dir(session) != filepath.Join(home, ".gemini/antigravity/brain") ||
+	brain := filepath.Dir(session)
+	allowed := home
+	if !slices.Contains(antigravityBrains(home), brain) {
+		allowed = ""
+		if slices.Contains(allowedRoots, brain) {
+			allowed = brain
+		}
+	}
+	if !local || err != nil || allowed == "" ||
 		filepath.Dir(log) != filepath.Join(session, ".system_generated/logs") ||
 		path != filepath.Join(session, ".user_uploaded", name) {
 		m.reference(name, collectDeclaredMime(str(item["mime_type"])))
@@ -192,10 +201,10 @@ func (m *collectMedia) antigravityUpload(log, text string, item M) string {
 	limit := min(collectFileLimit, collectMessageLimit-m.size)
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif":
-		data = readAgentMedia(home, log, path, limit)
+		data = readAgentMedia(allowed, log, path, limit)
 		mime = collectImageType(data)
 	case ".pdf", ".mp4", ".md", ".txt", ".zip", ".xlsx", ".docx", ".pptx":
-		data = readAgentMedia(home, log, path, limit)
+		data = readAgentMedia(allowed, log, path, limit)
 		mime = collectDocumentType(name, data)
 	}
 	if len(data) > 0 && mime != "" {

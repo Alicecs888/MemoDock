@@ -117,6 +117,8 @@ def build_exe(work, binary):
     source = work / "viva"
     shutil.copytree(VIVA, source)
     shutil.copytree(binary.parent / "Resources", source / "internal/bundle/Resources")
+    # 原位升级只替换主程序。入口丢失时由启用操作从同一构建补齐。
+    shutil.copy2(binary.parent / "bin/memodock.exe", source / "internal/bundle/Resources/assets/cli-launcher.exe")
     env = os.environ.copy()
     env.update(GOOS="windows", GOARCH="amd64", CGO_ENABLED="1", CC=f"zig cc -target {TARGET}",
                CXX=f"zig c++ -target {TARGET}", CGO_CFLAGS=f'-Os "-I{work}"', CGO_LDFLAGS=f'"-L{work}"')
@@ -143,7 +145,7 @@ def copy_assets(resources):
     icons = resources / "assets/platforms"
     icons.mkdir(parents=True)
     # 仅复制当前项目声明的平台图标，避免旧构建目录中的无关文件进入发行包。
-    for source in (ROOT.parent / "shared/platforms").iterdir():
+    for source in (*(ROOT.parent / "shared/platforms").iterdir(), ROOT / "assets/alma.png"):
         if source.suffix not in {".png", ".svg", ".ico"}:
             continue
         icon = ROOT / "dist/native-assets/platforms" / (source.stem + ".bgra")
@@ -188,6 +190,9 @@ def package():
         build_sqlite(work)
         copy_licenses(work, resources / "licenses")
         binary = app / "MemoDock.exe"
+        subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-ldflags=-s -w",
+                        "-o", app / "bin/memodock.exe", "./cmd/launcher"], cwd=VIVA, check=True,
+                       env=dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0"))
         build_exe(work, binary)
         # 只有完整且能通过校验的压缩包才会替换上一次构建。
         archive = work / OUTPUT.name

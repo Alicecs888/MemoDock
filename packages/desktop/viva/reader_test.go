@@ -908,6 +908,8 @@ func TestLocalSessionLinks(t *testing.T) {
 }
 
 func TestResumeDestination(t *testing.T) {
+	t.Run("account", testResumeAccount)
+	t.Run("store-removed", testResumeRemovedStore)
 	d := &continueDraft{transferState: transferState{target: "gemini_cli", info: transferInfo{Cwd: "/Atlas' maps"}, sessionID: "qa-id"}}
 	cmd := d.resumeCommand()
 	if !strings.Contains(cmd, "gemini --resume 'qa-id'") || !strings.Contains(cmd, `'\''`) && !strings.Contains(cmd, "''") {
@@ -943,5 +945,47 @@ func TestResumeDestination(t *testing.T) {
 		if err != nil || u.Scheme != "grokbot" || u.Host != "app" || u.Path != "/v1/prompt" || u.Fragment != "" || len(u.Query()) != 1 || u.Query().Get("text") != text {
 			t.Fatal("草稿必须作为一个完整字段传给桌面端", err)
 		}
+	}
+}
+
+func testResumeAccount(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	d := &continueDraft{transferState: transferState{target: "antigravity", info: transferInfo{Cwd: home}, sessionID: "qa-id"}}
+	for _, dir := range []string{"antigravity-cli", "antigravity"} {
+		d.sessionPath = filepath.Join(home, "profiles", "B", ".gemini", dir, "conversations", "qa-id.db")
+		if d.resumeCommand() != "" || d.defaultAntigravityStore("antigravity") {
+			t.Fatal("额外账号不能使用默认账号的恢复入口")
+		}
+		d.sessionPath = filepath.Join(home, ".gemini", dir, "conversations", "qa-id.db")
+		if (dir == "antigravity-cli") != strings.Contains(d.resumeCommand(), "agy --resume 'qa-id'") {
+			t.Fatal(dir, d.resumeCommand())
+		}
+	}
+	if targetRootLabel("claude_code", "/a/person/profile/.claude/projects", "") == targetRootLabel("claude_code", "/b/person/profile/.claude/projects", "") {
+		t.Fatal("同名末级目录必须能区分")
+	}
+}
+
+func testResumeRemovedStore(t *testing.T) {
+	m := &model{requests: make(chan []byte, 3), pending: map[int64]callback{}}
+	m.reader.summary = summary{ID: "chat", SyncedAt: "v1"}
+	m.openContinue()
+	m.pending[1].done(json.RawMessage(`{"count":2,"cwd":"/work","targets":{"claude_code":true},"targetRoots":{"claude_code":["B","A"]}}`), nil)
+	d := m.reading.draft
+	d.sessionPath, d.sessionID, d.sessionReceipt, d.claudeID = "old.jsonl", "id", "saved", "desktop"
+	m.checkTransfer(d)
+	m.pending[2].done(json.RawMessage(`{"count":2,"cwd":"/work","targets":{"claude_code":false},"targetRoots":{"claude_code":["A"]}}`), nil)
+	if !d.targetUnavailable() || d.selectedTargetRoot() != "B" || d.sessionPath != "" || d.sessionID != "" || d.claudeID != "" || d.sessionReceipt != "" {
+		t.Fatal("原始目标失效时不能沿用回执或写入剩余账号")
+	}
+	m.startTransfer(d)
+	if m.nextID != 2 {
+		t.Fatal("重新选择账号前不应允许发起导入")
+	}
+	d.rememberTargetRoot("A")
+	if d.targetUnavailable() || d.selectedTargetRoot() != "A" {
+		t.Fatal("无法重新选择仍可用的会话库")
 	}
 }

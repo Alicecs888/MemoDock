@@ -6,9 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -43,27 +47,70 @@ func sessionRoot(target string, paths []string) string {
 		return filepath.Join(root, "projects")
 	case "antigravity":
 		return filepath.Join(filepath.Dir(root), "conversation_summaries.db")
-	case "claude_code":
-		if dir := os.Getenv("CLAUDE_CONFIG_DIR"); filepath.IsAbs(dir) && localTransferDirectory(dir) {
-			return filepath.Join(dir, "projects")
-		}
 	}
 	return root
 }
 
+// 预览和最终写入均从当前授权范围重新枚举，不按界面回传的任意路径打开会话库。
+func sessionCandidateRoots(target string, paths []string, cwd string) []string {
+	var matched, others []string
+	for _, path := range paths {
+		root := path
+		if target == "antigravity" {
+			root = filepath.Join(filepath.Dir(path), "conversation_summaries.db")
+			if !sourceRegular(root) {
+				continue
+			}
+		} else if !sourceFolder(path) {
+			continue
+		}
+		e := localSession{target: target, root: root, cwd: cwd}
+		if err := e.checkSessionStore(); err == nil {
+			matched = appendRoot(matched, root)
+		} else if errors.Is(err, errProjectSession) {
+			others = appendRoot(others, root)
+		}
+	}
+	return append(matched, others...)
+}
+
 func sessionTargets(cwd string) (map[string]bool, map[string]string) {
-	roots, err := collectRoots()
+	available, reasons, _ := sessionTargetsFor(nil, "", cwd, nil)
+	return available, reasons
+}
+
+func sessionTargetsFor(cfg M, dataDir, cwd string, selected map[string]string) (map[string]bool, map[string]string, map[string][]string) {
+	roots, err := collectRootsFor(cfg, dataDir)
 	if err != nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	available := map[string]bool{}
 	reasons := map[string]string{}
+	targetRoots := map[string][]string{}
 	for target, paths := range roots {
 		if target == "codex" || target == "grok_bot" || target == "trae_cn" {
 			continue
 		}
-		e := localSession{target: target, root: sessionRoot(target, paths), cwd: cwd}
-		err := e.checkSessionStore()
+		root := sessionRoot(target, paths)
+		if supportsExtraSourceDirs(target) {
+			options := sessionCandidateRoots(target, paths, cwd)
+			if len(options) == 0 {
+				available[target] = false
+				reasons[target] = errSessionLayout.Error()
+				continue
+			}
+			targetRoots[target] = options
+			root = options[0]
+			if want := selected[target]; want != "" {
+				if !slices.Contains(options, want) {
+					available[target] = false
+					reasons[target] = errSessionLayout.Error()
+					continue
+				}
+				root = want
+			}
+		}
+		err := (localSession{target: target, root: root, cwd: cwd}).checkSessionStore()
 		available[target] = err == nil
 		if err != nil {
 			reasons[target] = errSessionLayout.Error()
@@ -72,7 +119,130 @@ func sessionTargets(cwd string) (map[string]bool, map[string]string) {
 			}
 		}
 	}
-	return available, reasons
+	return available, reasons, targetRoots
+}
+
+var agLogAccountRE = regexp.MustCompile(`(?:applyAuthResult:\s*email=|authenticated successfully as\s+)([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})`)
+
+func sessionTargetAccounts(targetRoots map[string][]string) map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for target, roots := range targetRoots {
+		for _, root := range roots {
+			if account := sessionTargetAccount(target, root); account != "" {
+				if out[target] == nil {
+					out[target] = map[string]string{}
+				}
+				out[target][root] = account
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func sessionTargetAccount(target, root string) string {
+	switch target {
+	case "claude_code":
+		configDir := filepath.Dir(filepath.Clean(root))
+		candidates := []string{filepath.Join(configDir, ".claude.json")}
+		if filepath.Base(configDir) == ".claude" {
+			candidates = append(candidates, filepath.Join(filepath.Dir(configDir), ".claude.json"))
+		}
+		for _, path := range candidates {
+			if account := claudeConfigAccount(path); account != "" {
+				return account
+			}
+		}
+	case "antigravity":
+		agDir := filepath.Dir(filepath.Clean(root))
+		if account := googleAccountsActive(filepath.Join(filepath.Dir(agDir), "google_accounts.json")); account != "" {
+			return account
+		}
+		return antigravityLogAccount(agDir)
+	}
+	return ""
+}
+
+func sanitizeAccountLabel(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return ""
+		}
+	}
+	if runes := []rune(s); len(runes) > 120 {
+		return string(runes[:120])
+	}
+	return s
+}
+
+func claudeConfigAccount(path string) string {
+	data := readLocalMedia(filepath.Dir(path), path, 8<<20)
+	if len(data) == 0 {
+		return ""
+	}
+	var cfg struct {
+		OAuthAccount struct {
+			EmailAddress string `json:"emailAddress"`
+			DisplayName  string `json:"displayName"`
+		} `json:"oauthAccount"`
+	}
+	if json.Unmarshal(data, &cfg) != nil {
+		return ""
+	}
+	if email := sanitizeAccountLabel(cfg.OAuthAccount.EmailAddress); email != "" {
+		return email
+	}
+	return sanitizeAccountLabel(cfg.OAuthAccount.DisplayName)
+}
+
+func googleAccountsActive(path string) string {
+	data := readLocalMedia(filepath.Dir(path), path, 64<<10)
+	if len(data) == 0 {
+		return ""
+	}
+	var cfg struct {
+		Active string `json:"active"`
+	}
+	if json.Unmarshal(data, &cfg) != nil {
+		return ""
+	}
+	return sanitizeAccountLabel(cfg.Active)
+}
+
+func antigravityLogAccount(agDir string) string {
+	baseReal, err := filepath.EvalSymlinks(agDir)
+	if err != nil {
+		return ""
+	}
+	logReal, err := filepath.EvalSymlinks(filepath.Join(agDir, "cli.log"))
+	if err != nil {
+		return ""
+	}
+	f := openAgentFile(baseReal, logReal)
+	if f == nil {
+		return ""
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return ""
+	}
+	const limit = 512 << 10
+	data, err := io.ReadAll(io.NewSectionReader(f, max(0, info.Size()-limit), limit))
+	if err != nil || len(data) == 0 {
+		return ""
+	}
+	matches := agLogAccountRE.FindAllStringSubmatch(string(data), -1)
+	if len(matches) == 0 {
+		return ""
+	}
+	return sanitizeAccountLabel(matches[len(matches)-1][1])
 }
 
 var (
@@ -225,7 +395,7 @@ func (s *service) importSession(ctx context.Context, opts M) (M, error) {
 			return nil, err
 		}
 	}
-	roots, err := collectRoots()
+	roots, err := collectRootsFor(s.Config(), s.Dir)
 	if err != nil {
 		return nil, err
 	}
@@ -233,11 +403,33 @@ func (s *service) importSession(ctx context.Context, opts M) (M, error) {
 		return nil, errSessionLayout
 	}
 	root := sessionRoot(target, roots[target])
+	if supportsExtraSourceDirs(target) {
+		candidates := sessionCandidateRoots(target, roots[target], cwd)
+		root = str(opts["targetRoot"])
+		if root == "" && len(candidates) == 1 {
+			root = candidates[0]
+		}
+		if !slices.Contains(candidates, root) {
+			return nil, errSessionLayout
+		}
+	}
 	if target != "pi" && target != "omp" && !localTransferDirectory(root) && !collectRegular(root) {
 		return nil, errSessionLayout
 	}
 	// 同一来源、正文和工作区只分配一个会话，复用前仍须逐条核验目标历史。
-	id := sessionUUID(target + "\x00" + cwd + "\x00" + source.origin)
+	key := target + "\x00" + cwd + "\x00" + source.origin
+	// 默认库沿用已有会话号。其他账号使用实际会话库区分，避免两边独立续聊后被当作副本。
+	if supportsExtraSourceDirs(target) && !sameDirectory(root, sessionRoot(target, roots[target])) {
+		account, err := filepath.EvalSymlinks(root)
+		if err != nil {
+			return nil, err
+		}
+		if runtime.GOOS == "windows" {
+			account = strings.ToLower(account)
+		}
+		key += "\x00" + account
+	}
+	id := sessionUUID(key)
 	title, _ := maskSecrets(str(source.conv["title"]))
 	title = "MemoDock · " + platformName(str(source.conv["platform"])) + " · " + collectTitle(title, "Chat")
 	entry := localSession{source, target, cwd, id, title, root}

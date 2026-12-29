@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { trustedImportOrigin } from './import-origin.js';
 import { attachmentData, makeStableId } from './stable-id.js';
 import { copySourceDatabase, readSourceReport, saveWorkspaces, SourceScan, SOURCE_ARCHIVE_SQL } from './source-inventory.js';
 import { workBuddyPreview, workBuddyStaleTitle, workBuddyTitle, workBuddyWrapped } from './workbuddy.js';
@@ -24,6 +25,7 @@ import {
   ConversationSummary,
   DEFAULT_CONFIG,
   DiagnoseReport,
+  ImportOrigin,
   LocalAgentId,
   MemoDockConfig,
   MessageInput,
@@ -302,6 +304,8 @@ const ARCHIVE_COLUMNS = {
   ],
 };
 
+export class ImportConflictError extends Error {}
+
 export class MemoDockStore {
   public readonly dataDir: string;
   public readonly dbPath: string;
@@ -454,12 +458,16 @@ export class MemoDockStore {
         existingTables.add('attachments');
       }
 
-      const { conversations: convCols, messages: msgCols, attachments: attCols } = ARCHIVE_COLUMNS;
+      const { messages: msgCols, attachments: attCols } = ARCHIVE_COLUMNS;
+      const convCols = [...ARCHIVE_COLUMNS.conversations];
 
       targetDb.exec('PRAGMA foreign_keys = OFF;');
       targetDb.exec('BEGIN');
       try {
         if (existingTables.has('conversations')) {
+          if (src.prepare('PRAGMA table_info(conversations)').all().some(col => col.name === 'import_origin')) {
+            convCols.push('import_origin');
+          }
           const rows = this.readSalvageRows(src, 'conversations', convCols);
           const ins = targetDb.prepare(
             `INSERT OR IGNORE INTO conversations (${convCols.join(', ')})
@@ -694,6 +702,7 @@ export class MemoDockStore {
         synced_at TEXT NOT NULL,
         source_path TEXT NOT NULL DEFAULT '',
         source_mtime_ms REAL NOT NULL DEFAULT 0,
+        import_origin TEXT NOT NULL DEFAULT '',
         UNIQUE(platform, external_id)
       );
 
@@ -803,6 +812,19 @@ export class MemoDockStore {
         tokenize = 'unicode61'
       );
     `);
+    const hasOrigin = () => targetDb.prepare('PRAGMA table_info(conversations)').all()
+      .some(column => column.name === 'import_origin');
+    if (!hasOrigin()) {
+      // 等待写锁期间，桌面端可能已迁移同一资料库。
+      targetDb.exec('BEGIN IMMEDIATE');
+      try {
+        if (!hasOrigin()) targetDb.exec("ALTER TABLE conversations ADD COLUMN import_origin TEXT NOT NULL DEFAULT ''");
+        targetDb.exec('COMMIT');
+      } catch (err) {
+        targetDb.exec('ROLLBACK');
+        throw err;
+      }
+    }
     targetDb.exec(RELAY_SCHEMA);
   }
 
@@ -1122,33 +1144,99 @@ export class MemoDockStore {
     }
   }
 
+  // 只允许逐条匹配的纯文本归档建立来源关联，核对与写入共用归档事务。
+  private linkImport(saved: ConversationDetail, messages: MessageInput[], origin: ImportOrigin, legacy: boolean) {
+    const history = saved.messages;
+    const matches = history.length > 0 && history.length === saved.messageCount && !saved.attachmentCount &&
+      history.every((old, i) => {
+        const next = messages[i] as MessageInput & { legacyExternalId?: string };
+        return next && !old.attachments.length && !old.thinking && old.content.trim() && old.externalId.trim() &&
+          old.externalId === (legacy ? next.legacyExternalId : next.externalId) &&
+          old.role === next.role && old.content === next.content;
+      });
+    if (origin === 'custom' && (!matches || messages.length <= history.length)) {
+      throw new ImportConflictError('对话来源冲突或历史不一致，已保留原归档 / Import origin or history conflict; original kept');
+    }
+    if (!matches) {
+      throw new ImportConflictError('Alma 关联要求非空纯文本历史逐条完全匹配，已保留原归档 / Expected an exact plain-text Alma history prefix; original kept');
+    }
+    this.db.prepare('UPDATE conversations SET import_origin=? WHERE id=?').run(origin, saved.id);
+    // 对话 ZIP 不含手动标题记录，后续刷新也应保留本机标题。
+    this.db.prepare('INSERT OR IGNORE INTO manual_titles(conversation_id) VALUES(?)').run(saved.id);
+  }
+
+  // 追加新消息不能掩盖旧回复丢失。允许插入和续写，但要保留全部旧消息的顺序、角色和原文。
+  private checkImportHistory(history: MessageRecord[], messages: MessageInput[], origin: ImportOrigin) {
+    let cursor = 0;
+    for (const old of history) {
+      while (cursor < messages.length) {
+        const next = messages[cursor];
+        if (old.externalId === next.externalId && old.role === next.role && next.content.startsWith(old.content)) break;
+        cursor++;
+      }
+      if (cursor === messages.length) {
+        if (origin === 'custom') {
+          throw new ImportConflictError('对话来源冲突或历史不一致，已保留原归档 / Import origin or history conflict; original kept');
+        }
+        throw new ImportConflictError('Alma 消息缺失或正文不完整，已保留原归档 / Incomplete Alma history; original kept');
+      }
+      cursor++;
+    }
+  }
+
   public upsertConversation(input: UpsertConversationInput): { id: string; created: boolean } {
-    const externalId = (input.externalId || '').trim();
+    let externalId = (input.externalId || '').trim();
     if (!externalId) {
       throw new Error('externalId is required');
     }
-    const id = makeStableId(input.platform, externalId);
+    let id = makeStableId(input.platform, externalId);
     return this.withArchiveWrite(() => {
       const syncedAt = nowIso();
-      const existing = this.db
-        .prepare('SELECT id, starred, tags_json, created_at FROM conversations WHERE id = ?')
-        .get(id) as { id: string; starred: number; tags_json: string; created_at: string } | undefined;
+      const request = input[trustedImportOrigin];
+      const linking = request === 'alma-link';
+      const importOrigin: ImportOrigin = linking ? 'alma' : request ?? '';
+      const read = this.db.prepare('SELECT id, starred, tags_json, created_at, import_origin FROM conversations WHERE id = ?');
+      type Saved = { id: string; starred: number; tags_json: string; created_at: string; import_origin: string };
+      let existing = read.get(id) as Saved | undefined;
+      // 早期通用导入保留原线程编号。继续在原会话上更新，避免项目引用和标记失效。
+      let legacyLink = false;
+      if (importOrigin === 'alma' || importOrigin === 'alma-pending') {
+        // 对话 ZIP 可能使用新旧任一种编号，两边都有归档时不得静默关联。
+        const prefixed = externalId.startsWith('alma:');
+        const alternate = prefixed ? externalId.slice('alma:'.length) : 'alma:' + externalId;
+        const other = read.get(makeStableId(input.platform, alternate)) as Saved | undefined;
+        if (other) {
+          if (importOrigin === 'alma-pending' || existing || alternate.includes(':')) {
+            throw new ImportConflictError('归档编号与其他来源冲突，已保留原归档 / Ambiguous archive ID; original kept');
+          }
+          existing = other;
+          legacyLink = existing.import_origin === '';
+          id = existing.id;
+          externalId = alternate;
+        }
+      }
 
       // Optional migration from temporary pre-redirect externalId
       const prevExtId = (input.previousExternalId || '').trim();
       const prevId =
         prevExtId && prevExtId !== externalId ? makeStableId(input.platform, prevExtId) : '';
-      const prevExisting = prevId
-        ? (this.db
-            .prepare('SELECT id, starred, tags_json, created_at FROM conversations WHERE id = ?')
-            .get(prevId) as
-            | { id: string; starred: number; tags_json: string; created_at: string }
-            | undefined)
-        : undefined;
-
+      const prevExisting = prevId ? read.get(prevId) as Saved | undefined : undefined;
       const rawCleanMessages = cleanMessages(input.messages);
-
       const existingDetail = existing ? this.getConversation(id) : prevExisting ? this.getConversation(prevId) : null;
+      const customAppend = importOrigin === 'custom' && existing?.import_origin === '';
+      if (linking) {
+        if (prevId || !legacyLink && existing?.import_origin !== 'alma-pending') {
+          throw new ImportConflictError('没有对应的待关联归档，未写入 / No matching pending Alma archive');
+        }
+      } else if (importOrigin === 'alma' && (legacyLink || existing?.import_origin === 'alma-pending')) {
+        throw new ImportConflictError('请选「Alma 关联」并使用 Alma 原始导出核对历史 / Choose Alma: link with the original Alma export');
+      } else if (input.platform === 'custom' && (
+        existing && !customAppend && (existing.import_origin !== importOrigin || importOrigin === 'alma-pending' ||
+          !importOrigin && externalId.startsWith('alma:')) ||
+        prevExisting && (prevExisting.import_origin !== importOrigin || prevExtId.startsWith('alma:'))
+      )) {
+        throw new ImportConflictError('对话来源冲突或来源不明，已保留原归档 / Import origin conflict or unknown origin; original kept');
+      }
 
       if ((input.platform === 'pi' || input.platform === 'omp') && existingDetail?.messages.some((old, i) => {
         const next = rawCleanMessages[i];
@@ -1251,10 +1339,9 @@ export class MemoDockStore {
 
       const prevTags = safeParseJson<string[]>(prevExisting?.tags_json, []);
       const existingTags = safeParseJson<string[]>(existing?.tags_json, []);
-      const mergedTags = input.tags
-        ? Array.from(new Set([...prevTags, ...input.tags].map((t) => t.trim()).filter(Boolean)))
-        : Array.from(new Set([...existingTags, ...prevTags].map((t) => t.trim()).filter(Boolean)));
-      const starred =
+      const tags = input.tags && importOrigin !== 'alma' ? [] : existingTags;
+      let mergedTags = Array.from(new Set([...tags, ...prevTags, ...(input.tags ?? [])].map((t) => t.trim()).filter(Boolean)));
+      let starred =
         input.starred !== undefined
           ? input.starred
             ? 1
@@ -1262,6 +1349,15 @@ export class MemoDockStore {
           : existing?.starred || prevExisting?.starred
             ? 1
             : 0;
+      if (linking || customAppend) {
+        if (!existingDetail) throw new ImportConflictError('没有对应的待关联归档，未写入 / No matching pending Alma archive');
+        this.linkImport(existingDetail, finalMessages, importOrigin, legacyLink);
+        title = existingDetail.title;
+        mergedTags = existingTags;
+        starred = existing?.starred ?? 0;
+      } else if ((importOrigin === 'alma' || importOrigin === 'custom') && existingDetail) {
+        this.checkImportHistory(existingDetail.messages, finalMessages, importOrigin);
+      }
 
       const attachmentRecords = new Map<string, AttachmentRecord>();
       const bodyParts: string[] = [];
@@ -1280,7 +1376,7 @@ export class MemoDockStore {
         const messageExternalId = external || String(idx);
         // 被替换片段即使序号和文字碰巧相同，也不能重新激活旧的项目决定。
         const replaced = web && idx >= web.replacedFrom && idx < web.replacedTo;
-        const sameSource = web ? !replaced : saved?.externalId === (external || String(oldSeq));
+        const sameSource = web ? !replaced : legacyLink || saved?.externalId === (external || String(oldSeq));
         const unchanged = saved && sameSource && saved.seq === oldSeq && saved.role === m.role
           && saved.content === (m.content || '') && saved.thinking === (m.thinking || '');
         if (unchanged && prepended) shifted.set(idx, saved);
@@ -1345,8 +1441,8 @@ export class MemoDockStore {
           `INSERT INTO conversations (
             id, external_id, platform, title, url, model, workspace_cwd,
             tags_json, starred, message_count, attachment_count, preview,
-            created_at, updated_at, synced_at, source_path, source_mtime_ms
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            created_at, updated_at, synced_at, source_path, source_mtime_ms, import_origin
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(id) DO UPDATE SET
             title = excluded.title,
             url = CASE WHEN excluded.url != '' THEN excluded.url ELSE conversations.url END,
@@ -1379,7 +1475,8 @@ export class MemoDockStore {
           updatedAt,
           syncedAt,
           input.sourcePath || '',
-          input.sourceMtimeMs || 0
+          input.sourceMtimeMs || 0,
+          importOrigin
         );
 
       if (input.platform === 'antigravity' && input.sourceKind === 'agent_collector' &&
@@ -1505,6 +1602,8 @@ export class MemoDockStore {
     return {
       id: String(row.id),
       externalId: String(row.external_id),
+      importOrigin: row.import_origin === 'alma' || row.import_origin === 'custom' || row.import_origin === 'alma-pending'
+        ? row.import_origin : '',
       platform: String(row.platform) as PlatformId,
       title: String(row.title),
       url: String(row.url || ''),

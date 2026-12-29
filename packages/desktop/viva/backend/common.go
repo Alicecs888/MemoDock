@@ -143,18 +143,33 @@ func platformName(id string) string {
 
 var configMu sync.Mutex
 
+func supportsExtraSourceDirs(agent string) bool {
+	return agent == "claude_code" || agent == "antigravity"
+}
+
 func mergeConfig(cfg, patch M) M {
 	enabled := obj(cfg["enabledAgents"])
 	for k, v := range obj(patch["enabledAgents"]) {
 		enabled[k] = v
 	}
 	for k, v := range patch {
-		if k != "enabledAgents" {
+		if k == "extraSourceDirs" {
+			current := obj(cfg[k])
+			for agent, dirs := range obj(v) {
+				paths := []string{}
+				for _, dir := range texts(dirs) {
+					paths = appendRoot(paths, dir)
+				}
+				current[agent] = paths
+			}
+			cfg[k] = current
+		} else if k != "enabledAgents" {
 			cfg[k] = v
 		}
 	}
 	return cfg
 }
+
 func (s *Store) Config() M {
 	cfg, _ := s.readConfig()
 	return cfg
@@ -167,13 +182,13 @@ func (s *Store) readConfig() (M, error) {
 			enabled[k] = true
 		}
 	}
-	cfg := M{"port": 43127, "autoSyncAgents": true, "syncIntervalSec": 60, "requirePairingToken": false, "enabledAgents": enabled, "theme": "system"}
+	cfg := M{"port": 43127, "autoSyncAgents": true, "syncIntervalSec": 60, "requirePairingToken": false, "enabledAgents": enabled, "extraSourceDirs": M{}, "theme": "system"}
 	var patch M
 	data, err := os.ReadFile(filepath.Join(s.Dir, "config.json"))
 	if os.IsNotExist(err) {
 		return cfg, nil
 	}
-	if err == nil && json.Unmarshal(data, &patch) == nil && patch != nil && validateConfig(patch, false) == nil {
+	if err == nil && json.Unmarshal(data, &patch) == nil && patch != nil && validateConfigForStore(patch, false, "") == nil {
 		return mergeConfig(cfg, patch), nil
 	}
 	// 配置异常时不放开配对或采集权限，保留原文件供用户修复。
@@ -189,6 +204,9 @@ func (s *Store) SaveConfig(patch M) (M, error) {
 	defer configMu.Unlock()
 	cfg, err := s.readConfig()
 	if err != nil {
+		return nil, err
+	}
+	if err := validateConfigForStore(patch, true, s.Dir); err != nil {
 		return nil, err
 	}
 	cfg = mergeConfig(cfg, patch)

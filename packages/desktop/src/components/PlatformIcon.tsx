@@ -1,10 +1,19 @@
 import React from 'react';
 import { FileText } from 'lucide-react';
+import alma from '../../assets/alma.png';
 import { platformIcons } from '../../../shared/platform-icons';
-import type { PlatformId } from '../types';
+import { PLATFORM_MAP, type ConversationSummary } from '../types';
 
-export const PlatformIcon: React.FC<{ platform: PlatformId; size?: number }> = ({ platform, size = 18 }) => {
-  const src = platformIcons[platform];
+export function conversationBrand({ platform, importOrigin, externalId }: ConversationSummary) {
+  if (platform === 'custom' && importOrigin === 'alma' && externalId && externalId !== 'alma:' &&
+      (externalId.startsWith('alma:') || !externalId.includes(':'))) {
+    return { id: 'alma', name: 'Alma' } as const;
+  }
+  return PLATFORM_MAP[platform] || PLATFORM_MAP.custom;
+}
+
+export const PlatformIcon: React.FC<{ platform: keyof typeof platformIcons | 'alma'; size?: number }> = ({ platform, size = 18 }) => {
+  const src = platform === 'alma' ? alma : platformIcons[platform];
   if (!src) return <FileText size={size} aria-hidden="true" />;
 
   return (

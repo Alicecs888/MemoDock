@@ -42,7 +42,7 @@ func storeSummary(row M) M {
 	if row == nil {
 		return nil
 	}
-	return M{"id": row["id"], "externalId": row["external_id"], "platform": row["platform"],
+	return M{"id": row["id"], "externalId": row["external_id"], "platform": row["platform"], "importOrigin": str(row["import_origin"]),
 		"title": row["title"], "url": row["url"], "model": row["model"], "workspaceCwd": row["workspace_cwd"],
 		"tags": storeTags(row["tags_json"]), "starred": truth(row["starred"]), "messageCount": integer(row["message_count"]),
 		"attachmentCount": integer(row["attachment_count"]), "preview": row["preview"], "createdAt": row["created_at"],
@@ -205,6 +205,12 @@ func (s *Store) Batch(action string, ids []string, tag string) (int, error) {
 			where := " IN (" + sqlSlots(len(batch)) + ")"
 			switch action {
 			case "delete":
+				// 清单会随目录移除而收缩。以稳定会话号单独记住本机删除，避免新路径的旧副本自动补回。
+				if err := tx.Exec("INSERT OR REPLACE INTO source_scan_cache(source_path,mtime_ms,status,updated_at) "+
+					"SELECT 'deleted:' || id,source_mtime_ms,'deleted',? FROM conversations "+
+					"WHERE platform IN ('claude_code','antigravity') AND source_path<>'' AND id"+where, append([]any{now()}, args...)...); err != nil {
+					return err
+				}
 				if err := tx.Exec("DELETE FROM search_fts WHERE conversation_id"+where, args...); err != nil {
 					return err
 				}

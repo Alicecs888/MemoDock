@@ -79,11 +79,26 @@ func readLocation(home string) (DataLocation, error) {
 }
 
 func (v DataLocation) managed(path string) bool {
-	if path == "" || sameDirectory(path, v.Directory) || sameDirectory(path, filepath.Join(v.home, ".memodock")) {
+	if path == "" {
+		return true
+	}
+	// 环境变量可能经过软链接或盘符别名指向迁移留下的旧库，也应跟随当前定位。
+	info, err := os.Stat(path)
+	matches := func(dir string) bool {
+		if sameDirectory(path, dir) {
+			return true
+		}
+		if err != nil {
+			return false
+		}
+		other, e := os.Stat(dir)
+		return e == nil && os.SameFile(info, other)
+	}
+	if matches(v.Directory) || matches(filepath.Join(v.home, ".memodock")) {
 		return true
 	}
 	for _, old := range v.Previous {
-		if sameDirectory(path, old) {
+		if matches(old) {
 			return true
 		}
 	}
@@ -145,6 +160,14 @@ func (v *DataLocation) Close() error {
 
 func (v *DataLocation) CanMove() bool { return v != nil && v.lock != nil }
 
+func checkLocationSources(from, to string) error {
+	cfg, err := (&Store{Dir: from}).readConfig()
+	if err != nil {
+		return err
+	}
+	return validateSourceDirs(cfg["extraSourceDirs"], to)
+}
+
 // 只允许新建专用目录。通过目录身份检查嵌套和别名，防止把目标递归复制进自身。
 func (v *DataLocation) Destination(parent string) (string, error) {
 	if !v.CanMove() || !filepath.IsAbs(parent) || runtime.GOOS == "windows" && len(filepath.VolumeName(parent)) != 2 {
@@ -162,6 +185,10 @@ func (v *DataLocation) Destination(parent string) (string, error) {
 		return "", errors.New("原资料目录不是本机普通文件夹，请先检查链接或挂载点")
 	}
 	to := filepath.Join(base, "MemoDock")
+	// 迁移会原样复制配置，切换前必须保证新资料目录仍在额外来源范围之外。
+	if err := checkLocationSources(v.Directory, to); err != nil {
+		return "", err
+	}
 	// 设备同步目录只应保存加密对象，不能把本机原始库、授权和恢复码一起放进去。
 	var syncFolder os.FileInfo
 	raw, err := os.ReadFile(filepath.Join(v.Directory, "device-sync.json"))
@@ -397,6 +424,10 @@ func (v *DataLocation) Move(target string) error {
 		return errors.New("目标磁盘空间不足")
 	}
 	if err = v.copyArchive(stage, target); err != nil {
+		return err
+	}
+	// 预览和独占迁移之间可能有配置变更，以实际复制的配置再核对一次。
+	if err = checkLocationSources(stage, target); err != nil {
 		return err
 	}
 	if _, err = os.Lstat(target); !os.IsNotExist(err) {

@@ -190,6 +190,10 @@ func (r *Memory) projectTool(ctx context.Context, project, name string, input M)
 }
 
 func (r *Memory) projectEvidence(ctx context.Context, project, q string, limit int) (M, error) {
+	return r.filteredEvidence(ctx, project, q, "", limit)
+}
+
+func (r *Memory) filteredEvidence(ctx context.Context, project, q, platform string, limit int) (M, error) {
 	q = strings.TrimSpace(q)
 	if q == "" {
 		return nil, errors.New("请输入检索词")
@@ -214,6 +218,10 @@ func (r *Memory) projectEvidence(ctx context.Context, project, q string, limit i
 			AND m.role IN ('user','assistant')
 			AND length(CAST(m.content AS BLOB))<=32000`
 		args := []any{scope.ids}
+		if platform != "" {
+			query += " AND c.platform=?"
+			args = append(args, platform)
+		}
 		// SQLite的lower仅处理ASCII，有非ASCII大小写的词需要按原文匹配。
 		if needsCasePattern(q) {
 			query += " AND m.content GLOB ?"
