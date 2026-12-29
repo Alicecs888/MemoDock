@@ -80,6 +80,32 @@ func TestCLIUserLink(t *testing.T) {
 	}
 }
 
+func TestCLIEntryPoint(t *testing.T) {
+	dir := t.TempDir()
+	desktop := filepath.Join(dir, "MemoDock")
+	if err := os.WriteFile(desktop, []byte("example"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if agentCLIEntry([]string{filepath.Join(dir, "memodock"), "--project", "--help"}) ||
+		agentCLIEntry([]string{filepath.Join(dir, "memodock")}) {
+		t.Fatal("文件名大小写不能改变桌面程序的入口")
+	}
+	bin := t.TempDir()
+	link := filepath.Join(bin, "memodock")
+	if err := os.Symlink(desktop, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	if !agentCLIEntry([]string{"memodock", "status"}) || !agentCLIEntry([]string{link, "version"}) ||
+		agentCLIEntry([]string{link, "--project", "--help"}) {
+		t.Fatal("命令行链接须支持短命令，并保留旧项目入口")
+	}
+	alias := filepath.Join(bin, "MemoDock")
+	if _, err := os.Lstat(alias); err == nil && !agentCLIEntry([]string{alias, "version"}) {
+		t.Fatal("大小写别名无法调用命令行")
+	}
+}
+
 func TestCLICommandConflict(t *testing.T) {
 	root, dir := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", root)

@@ -289,6 +289,17 @@ func TestClaudeExtraTargetRootImport(t *testing.T) {
 	if err != nil || !strings.HasPrefix(str(result["path"]), projB+string(filepath.Separator)) {
 		t.Fatalf("did not import into chosen claude targetRoot: %#v %v", result, err)
 	}
+	// 两个账号可以从同一份对话独立续聊，在同一账号重复导入才复用原会话。
+	opts["targetRoot"] = projA
+	a, err := s.importSession(t.Context(), opts)
+	if err != nil || a["id"] == result["id"] {
+		t.Fatalf("两个账号共用会话号: %#v %#v %v", result, a, err)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Dir(projA))
+	again, err := s.importSession(t.Context(), opts)
+	if err != nil || again["id"] != a["id"] || again["existing"] != true {
+		t.Fatalf("切换终端账号后未复用原会话: %#v %v", again, err)
+	}
 }
 
 func TestSessionTargetAccounts(t *testing.T) {

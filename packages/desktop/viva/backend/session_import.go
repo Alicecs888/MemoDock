@@ -11,6 +11,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -411,7 +412,19 @@ func (s *service) importSession(ctx context.Context, opts M) (M, error) {
 		return nil, errSessionLayout
 	}
 	// 同一来源、正文和工作区只分配一个会话，复用前仍须逐条核验目标历史。
-	id := sessionUUID(target + "\x00" + cwd + "\x00" + source.origin)
+	key := target + "\x00" + cwd + "\x00" + source.origin
+	// 默认库沿用已有会话号。其他账号使用实际会话库区分，避免两边独立续聊后被当作副本。
+	if supportsExtraSourceDirs(target) && !sameDirectory(root, sessionRoot(target, roots[target])) {
+		account, err := filepath.EvalSymlinks(root)
+		if err != nil {
+			return nil, err
+		}
+		if runtime.GOOS == "windows" {
+			account = strings.ToLower(account)
+		}
+		key += "\x00" + account
+	}
+	id := sessionUUID(key)
 	title, _ := maskSecrets(str(source.conv["title"]))
 	title = "MemoDock · " + platformName(str(source.conv["platform"])) + " · " + collectTitle(title, "Chat")
 	entry := localSession{source, target, cwd, id, title, root}

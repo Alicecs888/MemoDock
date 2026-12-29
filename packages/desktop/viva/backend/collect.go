@@ -74,7 +74,7 @@ func collectRootsFor(cfg M, dataDir string) (map[string][]string, error) {
 	ag := antigravityBrains(home)
 	claude := []string{filepath.Join(home, ".claude/projects")}
 	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); filepath.IsAbs(dir) && checkSourceDir(filepath.Join(dir, "projects"), dataDir) == nil && localTransferDirectory(dir) {
-		claude = appendRoot([]string{filepath.Join(dir, "projects")}, claude[0])
+		claude = appendRoot(claude, filepath.Join(dir, "projects"))
 	}
 	extra := obj(cfg["extraSourceDirs"])
 	for _, agent := range []string{"claude_code", "antigravity"} {
