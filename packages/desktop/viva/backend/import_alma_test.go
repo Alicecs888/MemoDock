@@ -556,3 +556,48 @@ func TestAlmaPrefixCustomZIPAppend(t *testing.T) {
 		t.Fatal(err, c)
 	}
 }
+
+func TestAlmaZIPIdentityCollision(t *testing.T) {
+	legacy, native := newStoreFixture(t), newStoreFixture(t)
+	if got, err := legacy.Import("old.json", "generic", []byte("["+almaThread+"]")); err != nil || got["imported"] != 1 {
+		t.Fatal(got, err)
+	}
+	if got, err := legacy.Import("original.json", "alma-link", []byte(almaThread)); err != nil || got["updated"] != 1 {
+		t.Fatal(got, err)
+	}
+	if got, err := native.Import("original.json", "auto", []byte(almaThread)); err != nil || got["imported"] != 1 {
+		t.Fatal(got, err)
+	}
+	check := func(s *Store, filename, format string, data []byte) {
+		t.Helper()
+		before, err := s.Query("SELECT id,import_origin,synced_at FROM conversations ORDER BY id")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Import(filename, format, data)
+		if err != nil || got["skipped"] != 1 || got["imported"] != 0 || got["updated"] != 0 ||
+			!strings.Contains(strings.Join(texts(got["errors"]), " "), "编号") {
+			t.Fatalf("新旧编号冲突时必须保留原归档，得到 %v %v", got, err)
+		}
+		if after, err := s.Query("SELECT id,import_origin,synced_at FROM conversations ORDER BY id"); err != nil || !reflect.DeepEqual(before, after) {
+			t.Fatal(after, err)
+		}
+	}
+	for _, pair := range []struct {
+		from, to *Store
+		external string
+	}{{legacy, native, "atlas"}, {native, legacy, "alma:atlas"}} {
+		var archive bytes.Buffer
+		if err := pair.from.ExportZIP(t.Context(), []string{StableID("custom", pair.external)}, &archive); err != nil {
+			t.Fatal(err)
+		}
+		check(pair.to, "moved.zip", "auto", archive.Bytes())
+	}
+	// 旧库已有两个编号时，即使显式关联也不能替用户选择写入对象。
+	if got, err := native.Import("old.json", "generic", []byte("["+almaThread+"]")); err != nil || got["imported"] != 1 {
+		t.Fatal(got, err)
+	}
+	for _, format := range []string{"auto", "alma-link"} {
+		check(native, "original.json", format, []byte(almaThread))
+	}
+}

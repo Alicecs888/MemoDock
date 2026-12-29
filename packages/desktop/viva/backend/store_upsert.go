@@ -542,23 +542,31 @@ func (s *Store) Upsert(in M) (M, error) {
 		const lookup = `SELECT starred,tags_json,created_at,updated_at,title,source_path,import_origin,
 			EXISTS(SELECT 1 FROM manual_titles WHERE conversation_id=c.id) AS manual FROM conversations c WHERE id=?`
 		existing, err := tx.One(lookup, id)
-		// 旧版通用导入直接使用线程ID。保留原主键，避免项目引用和标记失效。
-		legacyLink := false
-		if err == nil && existing == nil && origin == "alma" {
-			raw := strings.TrimPrefix(external, "alma:")
-			legacyID := StableID(platform, raw)
-			existing, err = tx.One(lookup, legacyID)
-			if existing != nil {
-				if strings.Contains(raw, ":") {
-					return errors.New("归档编号与其他来源冲突，已保留原归档 / Ambiguous archive ID; original kept")
-				}
-				legacyLink = existing["import_origin"] == ""
-				id, external = legacyID, raw
-				result["id"] = id
-			}
-		}
 		if err != nil {
 			return err
+		}
+		// 旧版通用导入直接使用线程ID。保留原主键，避免项目引用和标记失效。
+		legacyLink := false
+		if origin == "alma" || origin == "alma-pending" {
+			// 对话 ZIP 可能来自保留旧编号的归档，也可能来自全新导入。两种编号都存在时不能确定写入对象。
+			alternate, prefixed := strings.CutPrefix(external, "alma:")
+			if !prefixed {
+				alternate = "alma:" + external
+			}
+			otherID := StableID(platform, alternate)
+			other, err := tx.One(lookup, otherID)
+			if err != nil {
+				return err
+			}
+			if other != nil {
+				if origin == "alma-pending" || existing != nil || strings.Contains(alternate, ":") {
+					return errors.New("归档编号与其他来源冲突，已保留原归档 / Ambiguous archive ID; original kept")
+				}
+				existing = other
+				legacyLink = existing["import_origin"] == ""
+				id, external = otherID, alternate
+				result["id"] = id
+			}
 		}
 		if supportsExtraSourceDirs(platform) && existing == nil {
 			removed, err := tx.SourceRecord("deleted:" + id)

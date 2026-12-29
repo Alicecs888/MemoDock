@@ -1200,16 +1200,19 @@ export class MemoDockStore {
       let existing = read.get(id) as Saved | undefined;
       // 早期通用导入保留原线程编号。继续在原会话上更新，避免项目引用和标记失效。
       let legacyLink = false;
-      if (!existing && importOrigin === 'alma') {
-        const raw = externalId.slice('alma:'.length);
-        existing = read.get(makeStableId(input.platform, raw)) as Saved | undefined;
-        if (existing) {
-          if (raw.includes(':')) {
+      if (importOrigin === 'alma' || importOrigin === 'alma-pending') {
+        // 对话 ZIP 可能使用新旧任一种编号，两边都有归档时不得静默关联。
+        const prefixed = externalId.startsWith('alma:');
+        const alternate = prefixed ? externalId.slice('alma:'.length) : 'alma:' + externalId;
+        const other = read.get(makeStableId(input.platform, alternate)) as Saved | undefined;
+        if (other) {
+          if (importOrigin === 'alma-pending' || existing || alternate.includes(':')) {
             throw new ImportConflictError('归档编号与其他来源冲突，已保留原归档 / Ambiguous archive ID; original kept');
           }
+          existing = other;
           legacyLink = existing.import_origin === '';
           id = existing.id;
-          externalId = raw;
+          externalId = alternate;
         }
       }
 

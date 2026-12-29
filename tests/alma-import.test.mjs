@@ -435,3 +435,24 @@ test('custom prefixed ZIP imports allow checked appends and reject conflicts', t
   assert.equal(saved.starred, true);
   assert.equal(saved.messages.length, 2);
 });
+
+test('Alma ZIP transfers check legacy and native identities in both directions', t => {
+  const legacy = fixture(t);
+  const native = fixture(t);
+  const generic = { id: thread.id, messages: thread.messages.map(({ role, content }) => ({ role, content })) };
+  assert.equal(legacy.load([generic]).imported, 1);
+  assert.equal(legacy.load(thread, 'alma-link').updated, 1);
+  assert.equal(native.load(thread).imported, 1);
+  for (const [from, to] of [[legacy, native], [native, legacy]]) {
+    const before = to.read();
+    const archive = Buffer.from(exportConversationsZip([from.store.getConversation(from.read()[0].id)]));
+    assertKept(to.load(archive), /编号/);
+    assert.deepEqual(to.read(), before);
+  }
+  assert.equal(native.load([generic]).imported, 1);
+  const before = native.read();
+  for (const hint of ['auto', 'alma-link']) {
+    assertKept(native.load(thread, hint), /编号/);
+    assert.deepEqual(native.read(), before);
+  }
+});
