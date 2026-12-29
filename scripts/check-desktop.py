@@ -210,7 +210,7 @@ def verify(executable, launch, standalone=False, open_folder=False):
         if os.name != "nt" or not launch or list(executable.parent.iterdir()) != [executable]:
             raise RuntimeError("Run the standalone Windows app alone in an empty directory with --launch")
     else:
-        for name in ("codex", "antigravity", "deepseek_harness", "claude_code"):
+        for name in ("codex", "antigravity", "deepseek_harness", "claude_code", "alma"):
             if (platforms / (name + ".bgra")).stat().st_size != 40 * 40 * 4:
                 raise RuntimeError(f"Invalid icon for {name}")
 

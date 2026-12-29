@@ -145,7 +145,7 @@ def copy_assets(resources):
     icons = resources / "assets/platforms"
     icons.mkdir(parents=True)
     # 仅复制当前项目声明的平台图标，避免旧构建目录中的无关文件进入发行包。
-    for source in (ROOT.parent / "shared/platforms").iterdir():
+    for source in (*(ROOT.parent / "shared/platforms").iterdir(), ROOT / "assets/alma.png"):
         if source.suffix not in {".png", ".svg", ".ico"}:
             continue
         icon = ROOT / "dist/native-assets/platforms" / (source.stem + ".bgra")

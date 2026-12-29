@@ -16,6 +16,9 @@ VIVA = ROOT / "viva"
 DIST = ROOT / "dist"
 PACKAGE = json.loads((ROOT / "package.json").read_text())
 VERSION = PACKAGE["version"]
+# Alma只用于桌面导入，扩展不需要这个图标。
+PLATFORM_ICONS = sorted(p for p in (*(ROOT.parent / "shared/platforms").iterdir(), ROOT / "assets/alma.png")
+                        if p.suffix in {".png", ".svg", ".ico"})
 
 
 def output(*args):
@@ -49,8 +52,7 @@ def build(arch):
         tool = Path(temp) / "prepare-icons"
         subprocess.run(["clang", "-Os", "-fno-modules", "-DMD_PREPARE_ICONS", "-framework", "Cocoa",
                         VIVA / "icons_darwin.m", "-o", tool], check=True)
-        files = sorted(p for p in (ROOT.parent / "shared/platforms").iterdir()
-                       if p.suffix in {".png", ".svg", ".ico"})
+        files = PLATFORM_ICONS
         if not files or len({p.stem for p in files}) != len(files):
             raise RuntimeError("平台图标缺失或重名")
         pixels = subprocess.check_output([tool, *files])
@@ -69,9 +71,8 @@ def copy_assets(assets):
     # 与网页共用图标清单。文件加载器原样复制资源，原生窗口无需执行网页脚本。
     if assets != DIST / "native-assets":
         (assets / "platforms").mkdir(parents=True, exist_ok=True)
-        for source in (ROOT.parent / "shared/platforms").iterdir():
-            if source.suffix in {".png", ".svg", ".ico"}:
-                shutil.copy2(DIST / "native-assets/platforms" / (source.stem + ".bgra"), assets / "platforms")
+        for source in PLATFORM_ICONS:
+            shutil.copy2(DIST / "native-assets/platforms" / (source.stem + ".bgra"), assets / "platforms")
     shutil.copyfile(ROOT.parents[1] / "CHANGELOG.md", assets / "CHANGELOG.md")
     for name in ("trayTemplate.png", "trayTemplate@2x.png", "math/katex.min.js"):
         shutil.copy2(ROOT / "assets" / name, assets)

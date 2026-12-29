@@ -1,6 +1,6 @@
 import React from 'react';
 import { FileText } from 'lucide-react';
-import alma from '../../../shared/platforms/alma.png';
+import alma from '../../assets/alma.png';
 import { platformIcons } from '../../../shared/platform-icons';
 import { PLATFORM_MAP, type ConversationSummary } from '../types';
 
