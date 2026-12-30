@@ -127,7 +127,10 @@ func setCLI(dir, executable string, enabled bool) error {
 
 func (m *model) cliSettings() {
 	status := &m.adminState.settings.cli
-	refresh := func() { *status = checkCLI(m.service.DataDir) }
+	refresh := func() {
+		*status = checkCLI(m.service.DataDir)
+		m.adminState.settings.cliInstructions.refresh()
+	}
 	change := func(enable bool) {
 		exe, err := os.Executable()
 		if err == nil {
@@ -186,5 +189,6 @@ func (m *model) cliSettings() {
 				}
 			}
 		})
+		m.cliInstructionsSettings(status.enabled)
 	})
 }
